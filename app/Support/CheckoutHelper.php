@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Order;
 use Carbon\Carbon;
 
 class CheckoutHelper
@@ -42,21 +43,37 @@ class CheckoutHelper
     }
 
     /**
-     * Format kode pesanan seragam (#BSK-00001).
+     * Format kode pesanan seragam (#BSK-7K9M2P untuk order baru atau fallback #BSK-00001 untuk data legacy).
      */
-    public static function formatOrderCode(int $orderId): string
+    public static function formatOrderCode(Order|int $order): string
     {
-        return '#BSK-'.str_pad((string) $orderId, 5, '0', STR_PAD_LEFT);
+        if ($order instanceof Order) {
+            return $order->orderCode();
+        }
+
+        return '#BSK-'.str_pad((string) $order, 5, '0', STR_PAD_LEFT);
     }
 
     /**
      * Hasilkan URL pelacakan pesanan dengan pre-fill kode pesanan.
      */
-    public static function trackOrderUrl(int $orderId): string
+    public static function trackOrderUrl(Order|int $order): string
     {
         return route('orders.track', [
-            'code' => self::formatOrderCode($orderId),
+            'code' => self::formatOrderCode($order),
         ]);
+    }
+
+    /**
+     * Hasilkan jadwal pickup bawaan yang selalu berada di dalam jam operasional kios aktif.
+     */
+    public static function defaultPickupTime(): string
+    {
+        $openHour = max(0, min(23, (int) config('services.kiosk.open_hour', 4)));
+        $closeHour = max($openHour, min(23, (int) config('services.kiosk.close_hour', 12)));
+        $preferredHour = min($closeHour, max($openHour, min(max($openHour, $closeHour - 1), 8)));
+
+        return now()->addDay()->setTime($preferredHour, 0)->format('Y-m-d\TH:i');
     }
 
     /**
@@ -95,7 +112,7 @@ class CheckoutHelper
                     $hour = (int) $pickup->format('H');
                     $minute = (int) $pickup->format('i');
 
-                    // Jam operasional kios: 04.00 s/d 12.00 WIB
+                    // Jam operasional kios: default 04.00 s/d 12.00 WIB
                     if ($hour < $openHour || ($hour === $closeHour && $minute > 0) || $hour > $closeHour) {
                         $fail(sprintf('Jam pengambilan harus pada jam operasional kios (%02d.00 – %02d.00 WIB).', $openHour, $closeHour));
                     }

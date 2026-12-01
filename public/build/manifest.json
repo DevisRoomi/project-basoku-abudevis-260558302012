@@ -36,7 +36,7 @@
     "src": "_instrument-sans-700-normal-DfAjL1vF.woff"
   },
   "resources/css/app.css": {
-    "file": "assets/app-D6EuiLrw.css",
+    "file": "assets/app-CambxUcj.css",
     "name": "app",
     "names": [
       "app.css"
@@ -44,8 +44,14 @@
     "src": "resources/css/app.css",
     "isEntry": true
   },
+  "resources/js/admin-charts.js": {
+    "file": "assets/admin-charts-DSY0Q96n.js",
+    "name": "admin-charts",
+    "src": "resources/js/admin-charts.js",
+    "isEntry": true
+  },
   "resources/js/app.js": {
-    "file": "assets/app-yu_wzKMA.js",
+    "file": "assets/app-Nk1bpoFM.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

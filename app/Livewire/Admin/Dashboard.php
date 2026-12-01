@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\Order;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -49,43 +50,70 @@ class Dashboard extends Component
     }
 
     /**
-     * Render dasbor analitik menggunakan agregasi SQL terukur (tanpa full-table scan Order::all).
+     * Render dasbor analitik menggunakan agregasi SQL sargable (tanpa full-table scan & tanpa memuat histori 6 bulan ke RAM PHP).
      */
     public function render(): View
     {
-        // 1. Agregasi Status & Omzet langsung via SQL (1 query ringan)
+        // 1. Agregasi Status & Omzet langsung via SQL memanfaatkan index status (1 query ringan)
         $statusRows = Order::query()
-            ->selectRaw('LOWER(TRIM(status)) as status_key, COUNT(*) as total_count, COALESCE(SUM(total_price), 0) as total_sum')
-            ->groupBy('status_key')
-            ->get()
-            ->keyBy('status_key');
+            ->selectRaw('status, COUNT(*) as total_count, COALESCE(SUM(total_price), 0) as total_sum')
+            ->groupBy('status')
+            ->get();
 
-        $sumStatusCount = fn (array $keys): int => (int) collect($keys)->sum(fn (string $k) => (int) ($statusRows[$k]->total_count ?? 0));
-        $sumStatusRevenue = fn (array $keys): float => (float) collect($keys)->sum(fn (string $k) => (float) ($statusRows[$k]->total_sum ?? 0.0));
+        $canonicalCounts = [
+            'pending' => 0,
+            'processing' => 0,
+            'completed' => 0,
+            'cancelled' => 0,
+        ];
+        $canonicalRevenue = [
+            'pending' => 0.0,
+            'processing' => 0.0,
+            'completed' => 0.0,
+            'cancelled' => 0.0,
+        ];
+        $totalOrders = 0;
 
-        $totalOrders = (int) $statusRows->sum('total_count');
-        $processingCount = $sumStatusCount(Order::aliasesFor('processing'));
-        $completedCount = $sumStatusCount(Order::aliasesFor('completed'));
-        $pendingCount = $sumStatusCount(Order::aliasesFor('pending'));
-        $cancelledCount = $sumStatusCount(Order::aliasesFor('cancelled'));
+        foreach ($statusRows as $row) {
+            $count = (int) $row->total_count;
+            $sum = (float) $row->total_sum;
+            $totalOrders += $count;
+            $canonical = Order::normalizeStatus((string) $row->status);
+
+            if (array_key_exists($canonical, $canonicalCounts)) {
+                $canonicalCounts[$canonical] += $count;
+                $canonicalRevenue[$canonical] += $sum;
+            }
+        }
+
+        $processingCount = $canonicalCounts['processing'];
+        $completedCount = $canonicalCounts['completed'];
+        $pendingCount = $canonicalCounts['pending'];
+        $cancelledCount = $canonicalCounts['cancelled'];
 
         $validStatuses = array_merge(Order::aliasesFor('processing'), Order::aliasesFor('completed'));
         $validOrdersCount = $processingCount + $completedCount;
-        $validRevenue = $sumStatusRevenue($validStatuses);
-        $pendingRevenue = $sumStatusRevenue(Order::aliasesFor('pending'));
+        $validRevenue = $canonicalRevenue['processing'] + $canonicalRevenue['completed'];
+        $pendingRevenue = $canonicalRevenue['pending'];
 
         // 2. Agregasi Preferensi Racikan langsung via SQL (1 query ringan)
         $prefRows = Order::query()
-            ->selectRaw('LOWER(TRIM(preference)) as pref_key, COUNT(*) as total_count')
-            ->groupBy('pref_key')
-            ->pluck('total_count', 'pref_key');
+            ->selectRaw('preference, COUNT(*) as total_count')
+            ->groupBy('preference')
+            ->get();
 
-        $enakCount = (int) ($prefRows['enak'] ?? 0);
-        $seimbangCount = (int) ($prefRows['seimbang'] ?? 0);
-        $ekonomisCount = (int) ($prefRows['ekonomis'] ?? 0);
-        $uratCount = (int) ($prefRows['urat'] ?? 0);
-        $kustomCount = (int) ($prefRows['kustom'] ?? 0);
-        $katalogCount = (int) (($prefRows['belanja_katalog'] ?? 0) + ($prefRows['bahan_saja'] ?? 0));
+        $normalizedPrefs = [];
+        foreach ($prefRows as $row) {
+            $key = strtolower(trim((string) $row->preference));
+            $normalizedPrefs[$key] = ($normalizedPrefs[$key] ?? 0) + (int) $row->total_count;
+        }
+
+        $enakCount = (int) ($normalizedPrefs['enak'] ?? 0);
+        $seimbangCount = (int) ($normalizedPrefs['seimbang'] ?? 0);
+        $ekonomisCount = (int) ($normalizedPrefs['ekonomis'] ?? 0);
+        $uratCount = (int) ($normalizedPrefs['urat'] ?? 0);
+        $kustomCount = (int) ($normalizedPrefs['kustom'] ?? 0);
+        $katalogCount = (int) (($normalizedPrefs['belanja_katalog'] ?? 0) + ($normalizedPrefs['bahan_saja'] ?? 0));
         $totalPreferences = $enakCount + $seimbangCount + $ekonomisCount + $uratCount + $kustomCount + $katalogCount;
 
         $preferencePercentages = [
@@ -130,11 +158,26 @@ class Dashboard extends Component
             ->take(8)
             ->get();
 
-        // 4. Tren Bulanan (6 Bulan Terakhir — hanya query 6 bulan terakhir)
-        $sixMonthsStart = now()->subMonths(5)->startOfMonth();
-        $recentSixMonthOrders = Order::query()
+        // 4. Tren Bulanan (6 Bulan Terakhir — agregasi SQL GROUP BY, kunci tanggal ke tanggal 1 agar kebal overflow tgl 29-31)
+        $baseMonth = now()->startOfMonth();
+        $sixMonthsStart = $baseMonth->copy()->subMonths(5);
+
+        $monthExpr = match (DB::getDriverName()) {
+            'sqlite' => "strftime('%Y-%m', created_at)",
+            'pgsql' => "to_char(created_at, 'YYYY-MM')",
+            default => "DATE_FORMAT(created_at, '%Y-%m')",
+        };
+        $validPlaceholders = implode(', ', array_fill(0, count($validStatuses), '?'));
+
+        $monthlyAggregates = Order::query()
             ->where('created_at', '>=', $sixMonthsStart)
-            ->get(['status', 'total_price', 'created_at']);
+            ->selectRaw(
+                "{$monthExpr} as ym, COUNT(*) as total_orders, COALESCE(SUM(CASE WHEN status IN ({$validPlaceholders}) THEN total_price ELSE 0 END), 0) as valid_revenue",
+                $validStatuses
+            )
+            ->groupByRaw($monthExpr)
+            ->get()
+            ->keyBy('ym');
 
         $monthlyTrend = [];
         $indonesianMonths = [
@@ -143,24 +186,16 @@ class Dashboard extends Component
         ];
 
         for ($i = 5; $i >= 0; $i--) {
-            $point = now()->subMonths($i);
+            $point = $baseMonth->copy()->subMonths($i);
             $yearMonth = $point->format('Y-m');
             $month = (int) $point->format('n');
             $monthLabel = ($indonesianMonths[$month] ?? $point->format('M')).' '.$point->format('y');
-
-            $monthOrders = $recentSixMonthOrders->filter(
-                fn (Order $order) => $order->created_at && $order->created_at->format('Y-m') === $yearMonth
-            );
-
-            $orderVolume = $monthOrders->count();
-            $monthValidRevenue = (float) $monthOrders
-                ->filter(fn (Order $o) => in_array(strtolower(trim((string) $o->status)), $validStatuses, true))
-                ->sum('total_price');
+            $row = $monthlyAggregates->get($yearMonth);
 
             $monthlyTrend[] = [
                 'label' => $monthLabel,
-                'orders' => $orderVolume,
-                'revenue' => $monthValidRevenue,
+                'orders' => (int) ($row->total_orders ?? 0),
+                'revenue' => (float) ($row->valid_revenue ?? 0.0),
             ];
         }
 

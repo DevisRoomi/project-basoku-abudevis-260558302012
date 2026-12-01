@@ -188,8 +188,10 @@
                 <button
                     type="button"
                     wire:click="clearChat"
+                    wire:loading.attr="disabled"
+                    wire:target="clearChat"
                     @click="draft = ''; showTopics = true;"
-                    class="p-2 rounded-xl text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    class="p-2 rounded-xl text-white/75 hover:text-white hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     title="Bersihkan Percakapan"
                     aria-label="Bersihkan Percakapan"
                 >
@@ -232,17 +234,21 @@
                     $formattedHtml = preg_replace('/\*\*(.+?)\*\*/s', '<strong class="font-bold text-[#26221E]">$1</strong>', $formattedHtml) ?? $formattedHtml;
                     $formattedHtml = preg_replace('/(?<!\*)\*([^*\n]+)\*(?!\*)/', '<em class="italic">$1</em>', $formattedHtml) ?? $formattedHtml;
                     $formattedHtml = preg_replace('/`([^`]+)`/', '<code class="px-1 py-0.5 rounded bg-[#F4EFE6] text-[11px] font-mono">$1</code>', $formattedHtml) ?? $formattedHtml;
-                    // Whitelist ketat khusus tautan WhatsApp resmi (XSS-safe karena sesudah e())
-                    $formattedHtml = preg_replace(
-                        '/\[([^\]]+)\]\((https:\/\/wa\.me\/[0-9]{8,20}(?:\?text=[A-Za-z0-9%._~+\-]+)?)\)/',
-                        '<a href="$2" target="_blank" rel="noopener noreferrer" class="underline decoration-[#2D4235]/60 font-bold text-[#2D4235] hover:text-[#8B231A]">$1</a>',
-                        $formattedHtml
-                    ) ?? $formattedHtml;
-                    $formattedHtml = preg_replace(
-                        '/(?<!href=")(https:\/\/wa\.me\/[0-9]{8,20}(?:\?text=[A-Za-z0-9%._~+\-]+)?)/',
-                        '<a href="$1" target="_blank" rel="noopener noreferrer" class="underline decoration-[#2D4235]/60 font-bold text-[#2D4235] hover:text-[#8B231A] break-all">$1</a>',
-                        $formattedHtml
-                    ) ?? $formattedHtml;
+                    // Whitelist ketat HANYA untuk tautan WhatsApp resmi kios BASOKU (anti prompt-injection nomor asing)
+                    $kioskWaDigits = \App\Support\CheckoutHelper::canonicalPhoneDigits((string) config('services.kiosk.wa_number', '6285122797969'));
+                    if ($kioskWaDigits !== '') {
+                        $quotedKioskDigits = preg_quote($kioskWaDigits, '/');
+                        $formattedHtml = preg_replace(
+                            '/\[([^\]]+)\]\((https:\/\/wa\.me\/'.$quotedKioskDigits.'(?:\?text=[A-Za-z0-9%._~+\-]+)?)\)/',
+                            '<a href="$2" target="_blank" rel="noopener noreferrer" class="underline decoration-[#2D4235]/60 font-bold text-[#2D4235] hover:text-[#8B231A]">$1</a>',
+                            $formattedHtml
+                        ) ?? $formattedHtml;
+                        $formattedHtml = preg_replace(
+                            '/(?<!href=")(https:\/\/wa\.me\/'.$quotedKioskDigits.'(?:\?text=[A-Za-z0-9%._~+\-]+)?)/',
+                            '<a href="$1" target="_blank" rel="noopener noreferrer" class="underline decoration-[#2D4235]/60 font-bold text-[#2D4235] hover:text-[#8B231A] break-all">$1</a>',
+                            $formattedHtml
+                        ) ?? $formattedHtml;
+                    }
                     $formattedHtml = nl2br($formattedHtml);
                 @endphp
                 @if ($role === 'user')

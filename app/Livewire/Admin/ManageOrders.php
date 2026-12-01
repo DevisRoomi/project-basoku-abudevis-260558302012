@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\Material;
 use App\Models\Order;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -18,7 +21,8 @@ class ManageOrders extends Component
 
     public bool $showDetailModal = false;
 
-    public ?Order $selectedOrder = null;
+    #[Locked]
+    public ?int $selectedOrderId = null;
 
     // Filter status tab: 'all', 'pending', 'processing', 'completed', 'cancelled'
     public string $statusFilter = 'all';
@@ -49,35 +53,39 @@ class ManageOrders extends Component
     /**
      * Pastikan hanya admin yang dapat mengakses.
      */
-    public function mount()
+    public function mount(): mixed
     {
         if (! Auth::check() || Auth::user()->role !== 'admin') {
             return $this->redirect('/masuk', navigate: true);
         }
+
+        return null;
     }
 
     /**
-     * Buka modal rincian pesanan.
+     * Buka modal rincian pesanan (simpan hanya ID terkunci; relasi di-eager-load di render).
      */
-    public function viewOrder(int $id)
+    public function viewOrder(int $id): void
     {
-        $this->selectedOrder = Order::with('orderItems')->findOrFail($id);
+        $order = Order::query()->findOrFail($id);
+        $this->selectedOrderId = $order->id;
         $this->showDetailModal = true;
     }
 
     /**
      * Tutup modal rincian pesanan.
      */
-    public function closeModal()
+    public function closeModal(): void
     {
         $this->showDetailModal = false;
-        $this->selectedOrder = null;
+        $this->selectedOrderId = null;
     }
 
     /**
-     * Perbarui status pesanan (pesanan yang dibatalkan pembeli terkunci permanen).
+     * Perbarui status pesanan secara atomik dengan lockForUpdate.
+     * Pesanan yang dibatalkan pembeli terkunci permanen; klik status yang sama diabaikan agar cancelled_at tidak tertimpa.
      */
-    public function updateStatus(int $id, string $newStatus)
+    public function updateStatus(int $id, string $newStatus): void
     {
         $allowedStatuses = ['pending', 'processing', 'completed', 'cancelled'];
 
@@ -85,28 +93,48 @@ class ManageOrders extends Component
             return;
         }
 
-        $order = Order::findOrFail($id);
-        $orderCode = '#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT);
+        $result = DB::transaction(function () use ($id, $newStatus): array {
+            $order = Order::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+            $orderCode = $order->orderCode();
 
-        if ($order->isCancelledByCustomer()) {
-            session()->flash('error', "Pesanan {$orderCode} ({$order->customer_name}) telah dibatalkan oleh pembeli sehingga statusnya terkunci permanen dan tidak dapat diubah kembali.");
+            if ($order->isCancelledByCustomer()) {
+                return [
+                    'outcome' => 'locked_by_customer',
+                    'code' => $orderCode,
+                    'customer_name' => $order->customer_name,
+                ];
+            }
+
+            $currentStatus = Order::normalizeStatus($order->status);
+            if ($currentStatus === $newStatus) {
+                return ['outcome' => 'noop'];
+            }
+
+            $order->status = $newStatus;
+            if ($newStatus === 'cancelled') {
+                $order->cancelled_by = $order->cancelled_by ?? 'admin';
+                $order->cancelled_at = $order->cancelled_at ?? now();
+            } else {
+                $order->cancelled_by = null;
+                $order->cancelled_at = null;
+            }
+            $order->save();
+
+            return [
+                'outcome' => 'updated',
+                'code' => $orderCode,
+                'customer_name' => $order->customer_name,
+            ];
+        });
+
+        if ($result['outcome'] === 'locked_by_customer') {
+            session()->flash('error', "Pesanan {$result['code']} ({$result['customer_name']}) telah dibatalkan oleh pembeli sehingga statusnya terkunci permanen dan tidak dapat diubah kembali.");
 
             return;
         }
 
-        $order->status = $newStatus;
-        if ($newStatus === 'cancelled') {
-            $order->cancelled_by = 'admin';
-            $order->cancelled_at = now();
-        } else {
-            $order->cancelled_by = null;
-            $order->cancelled_at = null;
-        }
-        $order->save();
-
-        // Refresh selectedOrder jika sedang terbuka di modal
-        if ($this->selectedOrder && $this->selectedOrder->id === $id) {
-            $this->selectedOrder->refresh();
+        if ($result['outcome'] === 'noop') {
+            return;
         }
 
         $statusLabels = [
@@ -117,7 +145,7 @@ class ManageOrders extends Component
         ];
 
         $label = $statusLabels[$newStatus] ?? $newStatus;
-        session()->flash('success', "Status pesanan {$orderCode} ({$order->customer_name}) berhasil diubah menjadi: {$label}.");
+        session()->flash('success', "Status pesanan {$result['code']} ({$result['customer_name']}) berhasil diubah menjadi: {$label}.");
     }
 
     /**
@@ -134,7 +162,7 @@ class ManageOrders extends Component
     }
 
     /**
-     * Ekspor data pesanan ke file CSV native stream secara hemat memori (lazy chunking & anti-formula-injection).
+     * Ekspor data pesanan ke file CSV native stream menggunakan keyset pagination (lazyByIdDesc) & cache material di memori.
      */
     public function exportCsv()
     {
@@ -149,7 +177,7 @@ class ManageOrders extends Component
             'Expires' => '0',
         ];
 
-        return response()->stream(function () use ($statusFilter) {
+        return response()->stream(function () use ($statusFilter): void {
             $handle = fopen('php://output', 'w');
 
             // BOM UTF-8 agar Excel mengenali encoding secara otomatis
@@ -171,22 +199,28 @@ class ManageOrders extends Component
                 'Jadwal Pickup (WIB)',
             ]);
 
-            $query = Order::with('orderItems.material')->orderBy('created_at', 'desc');
+            $materialsById = Material::cachedAll()->keyBy('id');
+            $query = Order::query()->with('orderItems');
+
             if ($statusFilter !== 'all') {
-                $aliases = Order::aliasesFor($statusFilter);
-                $placeholders = implode(', ', array_fill(0, count($aliases), '?'));
-                $query->whereRaw("LOWER(TRIM(status)) IN ({$placeholders})", $aliases);
+                $query->whereIn('status', Order::aliasesFor($statusFilter));
             }
 
-            foreach ($query->lazy(200) as $order) {
+            foreach ($query->lazyByIdDesc(200) as $order) {
                 $flourWeight = (int) round($order->orderItems
-                    ->filter(fn ($item) => ($item->material?->category === 'tepung') || str_contains(strtolower((string) $item->material_name), 'tepung'))
-                    ->sum(function ($item) {
+                    ->filter(function ($item) use ($materialsById): bool {
+                        $mat = $item->material_id ? $materialsById->get($item->material_id) : null;
+
+                        return ($mat?->category === 'tepung') || str_contains(strtolower((string) $item->material_name), 'tepung');
+                    })
+                    ->sum(function ($item) use ($materialsById): float {
                         $unit = strtolower((string) $item->unit);
                         if ($unit === 'gram' || $unit === 'g') {
                             return (float) $item->quantity;
                         }
-                        $pkgWeight = $item->material ? $item->material->effectivePackageWeight(500.0) : 500.0;
+
+                        $mat = $item->material_id ? $materialsById->get($item->material_id) : null;
+                        $pkgWeight = $mat ? $mat->effectivePackageWeight(500.0) : 500.0;
 
                         return (float) $item->quantity * $pkgWeight;
                     }));
@@ -194,7 +228,7 @@ class ManageOrders extends Component
                 $phoneCell = $order->customer_phone ? $this->sanitizeCsvCell($order->customer_phone) : '-';
 
                 fputcsv($handle, [
-                    '#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT),
+                    $order->orderCode(),
                     $order->created_at ? $order->created_at->format('Y-m-d H:i') : '-',
                     $this->sanitizeCsvCell($order->customer_name),
                     $phoneCell,
@@ -243,7 +277,7 @@ class ManageOrders extends Component
             $digits = '62'.$digits;
         }
 
-        $orderCode = '#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT);
+        $orderCode = $order->orderCode();
         $totalFormatted = 'Rp '.number_format((float) $order->total_price, 0, ',', '.');
         $pickupText = $order->pickup_at
             ? Carbon::parse($order->pickup_at)->format('d M Y, H:i').' WIB'
@@ -278,9 +312,7 @@ class ManageOrders extends Component
         $query = Order::query()->with('user:id')->orderBy('created_at', 'desc');
 
         if ($this->statusFilter !== 'all') {
-            $aliases = Order::aliasesFor($this->statusFilter);
-            $placeholders = implode(', ', array_fill(0, count($aliases), '?'));
-            $query->whereRaw("LOWER(TRIM(status)) IN ({$placeholders})", $aliases);
+            $query->whereIn('status', Order::aliasesFor($this->statusFilter));
         }
 
         $orders = (clone $query)->paginate(15);
@@ -289,32 +321,42 @@ class ManageOrders extends Component
             $orders = (clone $query)->paginate(15, ['*'], 'page', $orders->lastPage());
         }
 
-        // Hitung total pesanan berdasarkan status untuk badge filter tab secara teragregasi (1 query, tahan kapital/spasi)
-        $statusCounts = Order::query()
-            ->selectRaw('LOWER(TRIM(status)) as status_key, count(*) as count')
-            ->groupBy('status_key')
-            ->pluck('count', 'status_key');
-
-        $countAliases = function (string $canonical) use ($statusCounts): int {
-            $total = 0;
-            foreach (Order::aliasesFor($canonical) as $alias) {
-                $total += (int) ($statusCounts[$alias] ?? 0);
-            }
-
-            return $total;
-        };
+        // Hitung total pesanan per status memanfaatkan index orders_status_index (sargable) lalu gabungkan alias di PHP
+        $rawStatusCounts = Order::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->get();
 
         $counts = [
-            'all' => (int) $statusCounts->sum(),
-            'pending' => $countAliases('pending'),
-            'processing' => $countAliases('processing'),
-            'completed' => $countAliases('completed'),
-            'cancelled' => $countAliases('cancelled'),
+            'all' => 0,
+            'pending' => 0,
+            'processing' => 0,
+            'completed' => 0,
+            'cancelled' => 0,
         ];
+
+        foreach ($rawStatusCounts as $row) {
+            $total = (int) $row->total;
+            $counts['all'] += $total;
+            $canonical = Order::normalizeStatus((string) $row->status);
+            if (array_key_exists($canonical, $counts)) {
+                $counts[$canonical] += $total;
+            }
+        }
+
+        $selectedOrder = null;
+        if ($this->showDetailModal && $this->selectedOrderId !== null) {
+            $selectedOrder = Order::with('orderItems')->find($this->selectedOrderId);
+            if (! $selectedOrder) {
+                $this->showDetailModal = false;
+                $this->selectedOrderId = null;
+            }
+        }
 
         return view('livewire.admin.manage-orders', [
             'orders' => $orders,
             'counts' => $counts,
+            'selectedOrder' => $selectedOrder,
         ]);
     }
 }

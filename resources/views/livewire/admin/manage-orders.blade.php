@@ -122,7 +122,7 @@
                     <tbody class="divide-y divide-[#161210]/5 text-xs font-medium text-[#161210]">
                         @forelse ($orders as $order)
                             @php
-                                $orderCode = '#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT);
+                                $orderCode = $order->orderCode();
                                 $waUrl = $this->getCustomerWaUrl($order);
                                 $normalizedStatus = $this->normalizeStatus($order->status);
                                 $isCancelledByCustomer = $order->isCancelledByCustomer();
@@ -315,7 +315,7 @@
     @if ($showDetailModal && $selectedOrder)
         @php
             $selectedWaUrl = $this->getCustomerWaUrl($selectedOrder);
-            $selectedCode = '#BSK-'.str_pad((string) $selectedOrder->id, 5, '0', STR_PAD_LEFT);
+            $selectedCode = $selectedOrder->orderCode();
             $selectedNormalizedStatus = $this->normalizeStatus($selectedOrder->status);
             $materialOnlyItems = $selectedOrder->orderItems->reject(
                 fn ($item) => str_contains(strtolower((string) $item->material_name), 'selepan')
@@ -434,6 +434,8 @@
                                     @forelse ($materialOnlyItems as $item)
                                         @php
                                             $isOwnMeatItem = $selectedOrder->isOwnMeat() && (float) $item->subtotal <= 0;
+                                            $isRoundedCashItem = ! $isOwnMeatItem
+                                                && abs(round((float) $item->quantity * (float) $item->unit_price) - round((float) $item->subtotal)) >= 1;
                                         @endphp
                                         <tr wire:key="modal-order-item-{{ $item->id }}" class="hover:bg-[#FAF6F0]/20">
                                             <td class="py-2.5 px-4 font-semibold text-[#161210]">
@@ -446,7 +448,14 @@
                                                 {{ (float) $item->quantity }} {{ $item->unit }}
                                             </td>
                                             <td class="py-2.5 px-3 text-right text-[#161210]/60 whitespace-nowrap">
-                                                {{ $isOwnMeatItem ? '-' : \Illuminate\Support\Number::currency($item->unit_price, 'IDR', 'id', precision: 0) }}
+                                                @if ($isOwnMeatItem)
+                                                    -
+                                                @elseif ($isRoundedCashItem)
+                                                    <span>{{ \Illuminate\Support\Number::currency($item->unit_price, 'IDR', 'id', precision: 0) }}</span>
+                                                    <span class="block text-[9.5px] text-[#161210]/45">bulat los Rp 500</span>
+                                                @else
+                                                    {{ \Illuminate\Support\Number::currency($item->unit_price, 'IDR', 'id', precision: 0) }}
+                                                @endif
                                             </td>
                                             <td class="py-2.5 px-4 text-right font-bold whitespace-nowrap {{ $isOwnMeatItem ? 'text-emerald-700' : 'text-[#161210]' }}">
                                                 {{ $isOwnMeatItem ? 'Bawa Sendiri' : \Illuminate\Support\Number::currency($item->subtotal, 'IDR', 'id', precision: 0) }}
@@ -506,6 +515,7 @@
                                 <button
                                     type="button"
                                     wire:click="updateStatus({{ $selectedOrder->id }}, 'pending')"
+                                    @if ($selectedNormalizedStatus === 'completed') wire:confirm="Pesanan {{ $selectedCode }} sudah berstatus Selesai. Yakin ingin mengembalikannya ke Menunggu?" @endif
                                     wire:loading.attr="disabled"
                                     wire:target="updateStatus"
                                     class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 {{ $selectedNormalizedStatus === 'pending' ? 'bg-amber-700 text-white font-bold' : 'bg-white text-amber-900 border border-amber-300 hover:bg-amber-50' }}"
@@ -515,6 +525,7 @@
                                 <button
                                     type="button"
                                     wire:click="updateStatus({{ $selectedOrder->id }}, 'processing')"
+                                    @if ($selectedNormalizedStatus === 'completed') wire:confirm="Pesanan {{ $selectedCode }} sudah berstatus Selesai. Yakin ingin mengubahnya kembali ke Diproses?" @endif
                                     wire:loading.attr="disabled"
                                     wire:target="updateStatus"
                                     class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 {{ $selectedNormalizedStatus === 'processing' ? 'bg-blue-700 text-white font-bold' : 'bg-white text-blue-900 border border-blue-300 hover:bg-blue-50' }}"
@@ -533,6 +544,7 @@
                                 <button
                                     type="button"
                                     wire:click="updateStatus({{ $selectedOrder->id }}, 'cancelled')"
+                                    wire:confirm="Yakin ingin membatalkan pesanan {{ $selectedCode }}?"
                                     wire:loading.attr="disabled"
                                     wire:target="updateStatus"
                                     class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 {{ $selectedNormalizedStatus === 'cancelled' ? 'bg-rose-700 text-white font-bold' : 'bg-white text-rose-900 border border-rose-300 hover:bg-rose-50' }}"
@@ -590,7 +602,7 @@
 
             <div style="font-size: 11px; margin-bottom: 8px; border-bottom: 1px dashed #000; padding-bottom: 6px;">
                 <div style="display: flex; justify-content: space-between;">
-                    <span>Order: <strong>#BSK-{{ str_pad($selectedOrder->id, 5, '0', STR_PAD_LEFT) }}</strong></span>
+                    <span>Order: <strong>{{ $selectedCode }}</strong></span>
                     <span>{{ $selectedOrder->created_at->format('d/m/Y H:i') }}</span>
                 </div>
                 <div>Pelanggan: <strong>{{ $selectedOrder->customer_name }}</strong></div>
@@ -616,6 +628,8 @@
                 @foreach ($materialOnlyItems as $item)
                     @php
                         $isOwnMeatReceipt = $selectedOrder->isOwnMeat() && (float) $item->subtotal <= 0;
+                        $isRoundedCashReceipt = ! $isOwnMeatReceipt
+                            && abs(round((float) $item->quantity * (float) $item->unit_price) - round((float) $item->subtotal)) >= 1;
                     @endphp
                     <div style="margin-bottom: 3px;">
                         <div style="display: flex; justify-content: space-between;">
@@ -625,6 +639,8 @@
                         <div style="font-size: 9px; color: #333;">
                             @if ($isOwnMeatReceipt)
                                 {{ (float) $item->quantity }} {{ $item->unit }} (daging milik pelanggan)
+                            @elseif ($isRoundedCashReceipt)
+                                {{ (float) $item->quantity }} {{ $item->unit }} (bulat tunai los Rp 500)
                             @else
                                 {{ (float) $item->quantity }} {{ $item->unit }} &times; Rp {{ number_format($item->unit_price, 0, ',', '.') }}
                             @endif

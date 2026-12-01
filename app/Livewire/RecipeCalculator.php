@@ -190,6 +190,8 @@ class RecipeCalculator extends Component
         $materials = Material::whereIn('id', $ids)->where('is_available', true)->get()->keyBy('id');
         $nonMeatExtras = [];
         $transferredMeatGrams = 0;
+        $primaryMeatMapped = false;
+        $ignoredMeats = [];
         $transferredFlours = [];
 
         foreach ($selectedMaterials as $matId => $rawQty) {
@@ -203,14 +205,29 @@ class RecipeCalculator extends Component
             $category = strtolower((string) $mat->category);
 
             if ($category === 'daging') {
-                $this->startType = 'start_from_zero';
-                $this->meatType = str_contains(strtolower((string) $mat->name), 'ayam') ? 'ayam' : 'sapi';
-                $transferredMeatGrams += (int) round($qty * $mat->effectivePackageWeight(1000.0));
+                $detectedMeatType = str_contains(strtolower((string) $mat->name), 'ayam') ? 'ayam' : 'sapi';
+                if (! $primaryMeatMapped) {
+                    $this->startType = 'start_from_zero';
+                    $this->meatType = $detectedMeatType;
+                    $transferredMeatGrams = (int) round($qty * $mat->effectivePackageWeight(1000.0));
+                    $primaryMeatMapped = true;
+                } elseif ($detectedMeatType === $this->meatType) {
+                    $transferredMeatGrams += (int) round($qty * $mat->effectivePackageWeight(1000.0));
+                } else {
+                    $ignoredMeats[] = $mat->name;
+                }
             } elseif ($category === 'tepung') {
                 $transferredFlours[$id] = ['material' => $mat, 'qty' => $qty];
             } else {
                 $nonMeatExtras[$id] = $qty;
             }
+        }
+
+        if ($ignoredMeats !== []) {
+            session()->flash(
+                'calculator_notice',
+                'Kalkulator hanya mendukung 1 jenis daging utama per racikan. '.implode(', ', $ignoredMeats).' tidak digabungkan agar hitungan tetap akurat.'
+            );
         }
 
         if ($transferredMeatGrams > 0) {
@@ -222,6 +239,10 @@ class RecipeCalculator extends Component
                 $flourKey = $this->detectFlourTypeFromName((string) $entry['material']->name);
                 if (! $primaryFlourMapped && $flourKey !== null) {
                     $this->flourType = $flourKey;
+                    $flourGrams = (float) ($entry['qty'] * $entry['material']->effectivePackageWeight(500.0));
+                    $ratioPercent = (int) floor(($flourGrams / max(1, (int) $this->meatWeight)) * 100.0);
+                    $this->preference = 'kustom';
+                    $this->customFlourRatio = max(10, min(450, $ratioPercent));
                     $primaryFlourMapped = true;
                 } else {
                     $nonMeatExtras[$id] = $entry['qty'];
@@ -417,8 +438,12 @@ class RecipeCalculator extends Component
             ->values();
     }
 
-    public function updated($property = null): void
+    public function updated(?string $property = null): void
     {
+        if (in_array($property, ['customerName', 'customerPhone', 'pickupTime', 'recipeName'], true)) {
+            return;
+        }
+
         $this->calculateEstimation();
     }
 
@@ -476,7 +501,7 @@ class RecipeCalculator extends Component
      * Hitung estimasi racikan berdasarkan berat atau anggaran.
      * Menggunakan Formula Rasio Dinamis (Database-Driven Ratios) dengan fallback aman.
      */
-    public function calculateEstimation(): void
+    public function calculateEstimation(bool $freshFromDatabase = false): void
     {
         $this->budgetError = null;
         $this->availabilityError = null;
@@ -514,7 +539,9 @@ class RecipeCalculator extends Component
             $fallback = $defaultFormulas[$this->preference] ?? $defaultFormulas['seimbang'];
 
             try {
-                $formula = RecipeFormula::cachedAll()->firstWhere('code', $this->preference);
+                $formula = $freshFromDatabase
+                    ? RecipeFormula::query()->where('code', $this->preference)->first()
+                    : RecipeFormula::cachedAll()->firstWhere('code', $this->preference);
             } catch (\Throwable $e) {
                 Log::error('RecipeCalculator gagal memuat formula rasio dari database.', [
                     'preference' => $this->preference,
@@ -538,13 +565,26 @@ class RecipeCalculator extends Component
         $garlicRatio = round($spiceRatio * 0.6, 6);
         $saltRatio = round($spiceRatio * 0.4, 6);
 
-        // 2. Ambil seluruh master bahan dalam 1 query ringan (menghindari query berulang tiap geser slider)
+        // 2. Ambil seluruh master bahan (segar langsung dari DB saat checkout agar tidak pernah memakai harga/stok basi)
         try {
-            $allMaterials = Material::cachedAll();
+            $allMaterials = $freshFromDatabase
+                ? Material::freshAll()
+                : Material::cachedAll();
         } catch (\Throwable $e) {
             Log::error('RecipeCalculator gagal memuat daftar bahan dari database.', [
                 'error' => $e->getMessage(),
+                'fresh' => $freshFromDatabase,
             ]);
+
+            if ($freshFromDatabase) {
+                $this->availabilityError = 'Gagal memverifikasi stok dan harga bahan terbaru dari server. Silakan coba beberapa saat lagi.';
+                $this->breakdown = [];
+                $this->totalProportionalCost = 0.0;
+                $this->totalMarketCost = 0.0;
+
+                return;
+            }
+
             $allMaterials = collect();
         }
 
@@ -670,17 +710,86 @@ class RecipeCalculator extends Component
         }
         $extraItemsCost = (float) array_sum(array_column($extraPreviewItems, 'market_cost'));
 
-        // Biaya proporsional per 1 gram daging acuan (menggunakan konfigurasi ongkos selepan resmi)
+        // Parameter kemasan bahan inti untuk perhitungan pasar & binary search mode anggaran
         $grindingRate = (float) config('services.kiosk.grinding_fee_per_kg', 15000.0);
-        $costPerGram = ($this->startType === 'start_from_zero' ? ($meatPricePerGram * $meatRatio) : 0.0)
-            + ($flourRatio * $flourPricePerGram)
-            + ($garlicRatio * $garlicPricePerGram)
-            + ($saltRatio * $saltPricePerGram)
-            + ($this->useGrinding ? ($grindingRate / 1000.0) : 0.0);
+        $isOwnMeat = ($this->startType === 'own_meat');
 
-        // Logika Mode Anggaran (Calculate by Budget) — aman terhadap DivisionByZero & overflow float besar
+        $flourIsLoose = $flourMaterial ? $flourMaterial->isLoose() : false;
+        $flourPkgWeight = $flourMaterial ? $flourMaterial->effectivePackageWeight(500.0) : 500.0;
+        $flourPkgPrice = $flourMaterial ? $flourMaterial->effectivePackagePrice() : 9000.0;
+        $flourPkgUnit = $flourMaterial ? $flourMaterial->effectivePackageUnit() : 'Pack';
+
+        $garlicIsLoose = $garlicMaterial ? $garlicMaterial->isLoose() : true;
+        $garlicPkgWeight = $garlicMaterial ? $garlicMaterial->effectivePackageWeight(100.0) : 100.0;
+        $garlicPkgPrice = $garlicMaterial ? $garlicMaterial->effectivePackagePrice() : 4000.0;
+        $garlicPkgUnit = $garlicMaterial ? $garlicMaterial->effectivePackageUnit() : 'Pack';
+
+        $saltIsLoose = $saltMaterial ? $saltMaterial->isLoose() : true;
+        $saltPkgWeight = $saltMaterial ? $saltMaterial->effectivePackageWeight(250.0) : 250.0;
+        $saltPkgPrice = $saltMaterial ? $saltMaterial->effectivePackagePrice() : 1500.0;
+        $saltPkgUnit = $saltMaterial ? $saltMaterial->effectivePackageUnit() : 'Pack';
+
+        $simulateCoreMarketCost = function (int $candidateWeight) use (
+            $isOwnMeat,
+            $meatRatio,
+            $flourRatio,
+            $garlicRatio,
+            $saltRatio,
+            $meatPricePerGram,
+            $flourPricePerGram,
+            $garlicPricePerGram,
+            $saltPricePerGram,
+            $flourIsLoose,
+            $flourPkgWeight,
+            $flourPkgPrice,
+            $garlicIsLoose,
+            $garlicPkgWeight,
+            $garlicPkgPrice,
+            $saltIsLoose,
+            $saltPkgWeight,
+            $saltPkgPrice,
+            $grindingRate,
+        ): float {
+            $mNeeded = round($candidateWeight * $meatRatio, 4);
+            $fNeeded = round($candidateWeight * $flourRatio, 4);
+            $gNeeded = round($candidateWeight * $garlicRatio, 4);
+            $sNeeded = round($candidateWeight * $saltRatio, 4);
+
+            $mCost = $isOwnMeat ? 0.0 : round($mNeeded * $meatPricePerGram, 2);
+
+            if ($fNeeded <= 0.0) {
+                $fCost = 0.0;
+            } elseif ($flourIsLoose) {
+                $fCost = $this->roundMarketCash(round($fNeeded * $flourPricePerGram, 2));
+            } else {
+                $fCost = (int) max(1, ceil(round($fNeeded / $flourPkgWeight, 6))) * $flourPkgPrice;
+            }
+
+            if ($gNeeded <= 0.0) {
+                $gCost = 0.0;
+            } elseif ($garlicIsLoose) {
+                $gCost = $this->roundMarketCash(round($gNeeded * $garlicPricePerGram, 2));
+            } else {
+                $gCost = (int) max(1, ceil(round($gNeeded / $garlicPkgWeight, 6))) * $garlicPkgPrice;
+            }
+
+            if ($sNeeded <= 0.0) {
+                $sCost = 0.0;
+            } elseif ($saltIsLoose) {
+                $sCost = $this->roundMarketCash(round($sNeeded * $saltPricePerGram, 2));
+            } else {
+                $sCost = (int) max(1, ceil(round($sNeeded / $saltPkgWeight, 6))) * $saltPkgPrice;
+            }
+
+            $gFee = $this->useGrinding ? round(($candidateWeight / 1000.0) * $grindingRate, 2) : 0.0;
+
+            return round($mCost + $fCost + $gCost + $sCost + $gFee, 2);
+        };
+
+        // Logika Mode Anggaran (Calculate by Budget): Binary search berbasis total belanja kemasan pasar riil agar checkout tidak pernah melebihi budget
         if ($this->calculationMode === 'budget') {
-            if ($costPerGram <= 0.0) {
+            $minCoreMarketCost = $simulateCoreMarketCost(500);
+            if ($minCoreMarketCost <= 0.0 && $extraItemsCost <= 0.0) {
                 $this->budgetError = 'Konfigurasi harga atau rasio bahan bernilai nol sehingga target anggaran tidak dapat dihitung.';
                 $this->breakdown = [];
                 $this->totalProportionalCost = 0.0;
@@ -690,11 +799,11 @@ class RecipeCalculator extends Component
             }
 
             $budgetValue = max(0.0, min(1000000000.0, $this->parseNumericInput($this->budget, 0.0)));
-            $availableForCore = $budgetValue - $extraItemsCost;
-            $minBudget = ($costPerGram * 500.0) + $extraItemsCost;
+            $minBudget = round($minCoreMarketCost + $extraItemsCost, 2);
+            $availableForCore = round($budgetValue - $extraItemsCost, 2);
 
-            if ($budgetValue < $minBudget || $availableForCore <= 0.0) {
-                $this->budgetError = 'Anggaran Anda belum mencukupi. Minimal butuh Rp '.number_format($minBudget, 0, ',', '.').' untuk racikan standar 500 gram.';
+            if ($budgetValue < $minBudget || $availableForCore < $minCoreMarketCost) {
+                $this->budgetError = 'Anggaran Anda belum mencukupi. Minimal butuh Rp '.number_format($minBudget, 0, ',', '.').' untuk belanja kemasan pasar racikan standar 500 gram.';
                 $this->breakdown = [];
                 $this->totalProportionalCost = 0.0;
                 $this->totalMarketCost = 0.0;
@@ -702,9 +811,20 @@ class RecipeCalculator extends Component
                 return;
             }
 
-            // Clamp dalam float SEBELUM konversi ke int agar angka besar tidak memicu ErrorException PHP 8.4
-            $computedWeight = floor($availableForCore / $costPerGram);
-            $this->meatWeight = (int) min(50000.0, max(500.0, $computedWeight));
+            $lo = 500;
+            $hi = 50000;
+            $bestWeight = 500;
+            while ($lo <= $hi) {
+                $mid = intdiv($lo + $hi, 2);
+                if ($simulateCoreMarketCost($mid) <= $availableForCore) {
+                    $bestWeight = $mid;
+                    $lo = $mid + 1;
+                } else {
+                    $hi = $mid - 1;
+                }
+            }
+
+            $this->meatWeight = $bestWeight;
         }
 
         $parsedWeight = $this->parseNumericInput($this->meatWeight, 500.0);
@@ -726,14 +846,10 @@ class RecipeCalculator extends Component
         $saltPropCost = round($saltNeeded * $saltPricePerGram, 2);
 
         // Biaya kemasan pasar (uang belanja pasar minimum kemasan utuh)
-        $meatMarketCost = $this->startType === 'own_meat' ? 0.0 : $meatPropCost;
+        $meatMarketCost = $isOwnMeat ? 0.0 : $meatPropCost;
 
         // Logika harga pasar berdasarkan selling_mode tiap bahan (curah vs kemasan utuh)
-        $flourIsLoose = $flourMaterial ? $flourMaterial->isLoose() : false;
-        $flourPkgWeight = $flourMaterial ? $flourMaterial->effectivePackageWeight(500.0) : 500.0;
-        $flourPkgPrice = $flourMaterial ? $flourMaterial->effectivePackagePrice() : 9000.0;
-        $flourPkgUnit = $flourMaterial ? $flourMaterial->effectivePackageUnit() : 'Pack';
-
+        $flourPacks = 0;
         if ($flourNeeded <= 0.0) {
             $flourMarketCost = 0.0;
             $flourExcessGrams = 0;
@@ -754,11 +870,7 @@ class RecipeCalculator extends Component
         }
 
         // Bawang Putih Kupas: curah (timbang pas bulat Rp 500) atau kemasan utuh jika admin ubah mode
-        $garlicIsLoose = $garlicMaterial ? $garlicMaterial->isLoose() : true;
-        $garlicPkgWeight = $garlicMaterial ? $garlicMaterial->effectivePackageWeight(100.0) : 100.0;
-        $garlicPkgPrice = $garlicMaterial ? $garlicMaterial->effectivePackagePrice() : 4000.0;
-        $garlicPkgUnit = $garlicMaterial ? $garlicMaterial->effectivePackageUnit() : 'Pack';
-
+        $garlicPacks = 0;
         if ($garlicNeeded <= 0.0) {
             $garlicMarketCost = 0.0;
             $garlicExcess = 0;
@@ -778,11 +890,7 @@ class RecipeCalculator extends Component
         }
 
         // Garam Kasar: curah (ambil pas los bulat Rp 500) atau kemasan utuh jika admin ubah mode
-        $saltIsLoose = $saltMaterial ? $saltMaterial->isLoose() : true;
-        $saltPkgWeight = $saltMaterial ? $saltMaterial->effectivePackageWeight(250.0) : 250.0;
-        $saltPkgPrice = $saltMaterial ? $saltMaterial->effectivePackagePrice() : 1500.0;
-        $saltPkgUnit = $saltMaterial ? $saltMaterial->effectivePackageUnit() : 'Pack';
-
+        $saltPacks = 0;
         if ($saltNeeded <= 0.0) {
             $saltMarketCost = 0.0;
             $saltExcess = 0;
@@ -804,7 +912,6 @@ class RecipeCalculator extends Component
         $items = [];
 
         // 1. Daging Utama
-        $isOwnMeat = ($this->startType === 'own_meat');
         $items[] = [
             'material_id' => $meatMaterial?->id,
             'name' => $this->meatType === 'sapi' ? 'Daging Sapi' : 'Daging Ayam',
@@ -837,6 +944,10 @@ class RecipeCalculator extends Component
                 'note' => $flourNote,
                 'is_meat' => false,
                 'own_meat' => false,
+                'is_packaged_core' => ! $flourIsLoose && $flourPacks > 0,
+                'packs_needed' => $flourPacks,
+                'package_unit' => $flourPkgUnit,
+                'package_price' => $flourPkgPrice,
             ];
         }
 
@@ -856,6 +967,10 @@ class RecipeCalculator extends Component
                 'note' => $garlicNote,
                 'is_meat' => false,
                 'own_meat' => false,
+                'is_packaged_core' => ! $garlicIsLoose && $garlicPacks > 0,
+                'packs_needed' => $garlicPacks,
+                'package_unit' => $garlicPkgUnit,
+                'package_price' => $garlicPkgPrice,
             ];
         }
 
@@ -875,6 +990,10 @@ class RecipeCalculator extends Component
                 'note' => $saltNote,
                 'is_meat' => false,
                 'own_meat' => false,
+                'is_packaged_core' => ! $saltIsLoose && $saltPacks > 0,
+                'packs_needed' => $saltPacks,
+                'package_unit' => $saltPkgUnit,
+                'package_price' => $saltPkgPrice,
             ];
         }
 
@@ -975,7 +1094,7 @@ class RecipeCalculator extends Component
         $this->calculateEstimation();
         if (! empty($this->breakdown) && $this->totalMarketCost > 0 && empty($this->budgetError) && empty($this->availabilityError)) {
             if (empty($this->pickupTime)) {
-                $this->pickupTime = now()->addDay()->setTime(8, 0)->format('Y-m-d\TH:i');
+                $this->pickupTime = CheckoutHelper::defaultPickupTime();
             }
             $this->resetConfirmedOrder();
             $this->resetErrorBag();
@@ -1029,9 +1148,34 @@ class RecipeCalculator extends Component
             CheckoutHelper::validationMessages()
         );
 
-        // Hitung ulang secara server-authoritative agar manipulasi state client diabaikan
+        // Verifikasi anti-partial-checkout: pastikan seluruh bahan pelengkap yang dipilih masih tersedia di DB
+        $requestedExtraIds = array_values(array_map('intval', array_keys(array_filter($this->extraItems, fn ($q) => (int) $q > 0))));
+        if ($requestedExtraIds !== []) {
+            $matchedExtras = Material::query()->whereIn('id', $requestedExtraIds)->get()->keyBy('id');
+            $unavailableExtras = [];
+            foreach ($requestedExtraIds as $extraId) {
+                $mat = $matchedExtras->get($extraId);
+                if (! $mat) {
+                    $unavailableExtras[] = "Bahan #{$extraId}";
+                } elseif (! $mat->is_available || strtolower((string) $mat->category) === 'daging') {
+                    $unavailableExtras[] = $mat->name;
+                }
+            }
+
+            if ($unavailableExtras !== []) {
+                $this->calculateEstimation(freshFromDatabase: true);
+                $this->addError(
+                    'calculation',
+                    'Sebagian bahan pelengkap baru saja habis atau tidak tersedia ('.implode(', ', $unavailableExtras).'). Rincian racikan telah diperbarui — silakan periksa ulang sebelum checkout.'
+                );
+
+                return;
+            }
+        }
+
+        // Hitung ulang secara server-authoritative langsung dari DB segar (tanpa cache) agar manipulasi/stok basi diabaikan
         RateLimiter::hit($throttleKey, 60);
-        $this->calculateEstimation();
+        $this->calculateEstimation(freshFromDatabase: true);
 
         if (! empty($this->availabilityError)) {
             $this->addError('calculation', $this->availabilityError);
@@ -1070,22 +1214,40 @@ class RecipeCalculator extends Component
 
             foreach ($this->breakdown as $item) {
                 $isPackItem = ! empty($item['is_extra']) || isset($item['qty']);
+                $isPackagedCore = ! empty($item['is_packaged_core']) && ! empty($item['packs_needed']);
                 $isOwnMeatItem = ! empty($item['own_meat']);
+
+                if ($isPackagedCore) {
+                    $usageGrams = (int) round((float) ($item['weight'] ?? 0));
+                    $materialName = $usageGrams > 0
+                        ? $item['name'].' (pakai '.number_format($usageGrams, 0, ',', '.').'g)'
+                        : $item['name'];
+                    $quantity = (float) $item['packs_needed'];
+                    $unit = (string) ($item['package_unit'] ?? 'Pack');
+                    $unitPrice = (float) ($item['package_price'] ?? 0.0);
+                    $subtotal = (float) ($item['market_cost'] ?? round($quantity * $unitPrice, 2));
+                } else {
+                    $materialName = $item['name'];
+                    $quantity = $isPackItem ? (float) $item['qty'] : (float) $item['weight'];
+                    $unit = $isPackItem ? (string) ($item['unit'] ?? 'Pack') : (string) ($item['unit'] ?? 'gram');
+                    $unitPrice = $isOwnMeatItem
+                        ? 0.0
+                        : ($isPackItem
+                            ? (float) ($item['unit_price'] ?? $item['market_cost'] ?? 0.0)
+                            : (float) ($item['price_per_gram'] ?? 0.0));
+                    $subtotal = $isOwnMeatItem
+                        ? 0.0
+                        : (float) ($item['market_cost'] ?? $item['cost'] ?? $item['proportional_cost'] ?? 0.0);
+                }
 
                 OrderItem::create([
                     'order_id' => $order->id,
                     'material_id' => $item['material_id'] ?? null,
-                    'material_name' => $item['name'],
-                    'quantity' => $isPackItem ? (float) $item['qty'] : (float) $item['weight'],
-                    'unit' => $isPackItem ? (string) ($item['unit'] ?? 'Pack') : (string) ($item['unit'] ?? 'gram'),
-                    'unit_price' => $isOwnMeatItem
-                        ? 0.0
-                        : ($isPackItem
-                            ? (float) ($item['unit_price'] ?? $item['market_cost'] ?? 0.0)
-                            : (float) ($item['price_per_gram'] ?? 0.0)),
-                    'subtotal' => $isOwnMeatItem
-                        ? 0.0
-                        : (float) ($item['market_cost'] ?? $item['cost'] ?? $item['proportional_cost'] ?? 0.0),
+                    'material_name' => $materialName,
+                    'quantity' => $quantity,
+                    'unit' => $unit,
+                    'unit_price' => $unitPrice,
+                    'subtotal' => $subtotal,
                 ]);
             }
 
@@ -1101,7 +1263,7 @@ class RecipeCalculator extends Component
         $pickupFormatted = Carbon::parse($this->pickupTime)->format('d M Y, H:i');
         $effectiveCustomRatio = max(10, min(450, (int) round($this->parseNumericInput($this->customFlourRatio, 20.0))));
 
-        $orderCode = CheckoutHelper::formatOrderCode($order->id);
+        $orderCode = CheckoutHelper::formatOrderCode($order);
         $lines = [];
         $lines[] = '*PESANAN RACIKAN BAKSO - BASOKU*';
         $lines[] = '-----------------------------------';
@@ -1142,12 +1304,12 @@ class RecipeCalculator extends Component
         $waNumber = (string) config('services.kiosk.wa_number', '6285122797969');
         $waText = urlencode(implode("\n", $lines));
 
-        // 4. Tampilkan modal konfirmasi berisi kode #BSK-XXXXX, tombol WA, dan tautan lacak pesanan
+        // 4. Tampilkan modal konfirmasi berisi kode pesanan acak #BSK-XXXXXX, tombol WA, dan tautan lacak pesanan
         $this->confirmedOrderCode = $orderCode;
         $this->confirmedOrderTotal = $totalPrice;
         $this->confirmedPickupLabel = $pickupFormatted.' WIB';
         $this->confirmedWaUrl = 'https://wa.me/'.$waNumber.'?text='.$waText;
-        $this->confirmedTrackUrl = CheckoutHelper::trackOrderUrl($order->id);
+        $this->confirmedTrackUrl = CheckoutHelper::trackOrderUrl($order);
         $this->showCheckoutModal = true;
     }
 

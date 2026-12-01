@@ -69,13 +69,29 @@ class Material extends Model
     }
 
     /**
-     * Ambil seluruh data bahan dengan cache ringan (otomatis terinvalidasi saat bahan ditambah/diubah/dihapus).
+     * Ambil seluruh data bahan langsung dari database tanpa melalui cache (untuk verifikasi stok/harga saat checkout).
+     *
+     * @return EloquentCollection<int, Material>
+     */
+    public static function freshAll(): EloquentCollection
+    {
+        return self::query()->orderBy('name')->get();
+    }
+
+    /**
+     * Ambil seluruh data bahan dengan cache + memoization per-request dan fallback aman langsung ke DB bila cache bermasalah.
      *
      * @return EloquentCollection<int, Material>
      */
     public static function cachedAll(): EloquentCollection
     {
-        $cached = Cache::get(self::CACHE_KEY);
+        $cached = null;
+
+        try {
+            $cached = Cache::memo()->get(self::CACHE_KEY);
+        } catch (\Throwable) {
+            return self::freshAll();
+        }
 
         if (is_array($cached)) {
             return self::hydrate($cached);
@@ -85,24 +101,28 @@ class Material extends Model
             self::clearCache();
         }
 
-        $materials = self::query()->orderBy('name')->get();
+        $materials = self::freshAll();
 
-        Cache::put(
-            self::CACHE_KEY,
-            $materials->map(fn (self $material): array => $material->getAttributes())->all(),
-            now()->addMinutes(10)
-        );
+        try {
+            Cache::memo()->put(
+                self::CACHE_KEY,
+                $materials->map(fn (self $material): array => $material->getAttributes())->all(),
+                now()->addMinutes(10)
+            );
+        } catch (\Throwable) {
+            // Abaikan kegagalan penulisan cache agar query DB tetap mengembalikan data sah
+        }
 
         return $materials;
     }
 
     /**
-     * Bersihkan cache daftar bahan baku.
+     * Bersihkan cache daftar bahan baku pada store maupun memoization per-request.
      */
     public static function clearCache(): null
     {
         try {
-            Cache::forget(self::CACHE_KEY);
+            Cache::memo()->forget(self::CACHE_KEY);
         } catch (\Throwable) {
             // Abaikan bila cache store belum siap
         }

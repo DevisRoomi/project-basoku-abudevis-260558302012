@@ -80,7 +80,19 @@
                     </div>
                 @endif
 
-                <form wire:submit.prevent="updateProfile" class="space-y-4">
+                <form
+                    wire:submit.prevent="updateProfile"
+                    x-data="{
+                        initialEmail: @js($originalEmail),
+                        draftEmail: @js(\Illuminate\Support\Str::lower(trim((string) $email))),
+                        hasPasswordError: @js($errors->has('profile_current_password')),
+                        get emailChanged() {
+                            return this.draftEmail.trim().toLowerCase() !== this.initialEmail;
+                        }
+                    }"
+                    x-effect="initialEmail = @js($originalEmail)"
+                    class="space-y-4"
+                >
                     <div>
                         <label for="account-name" class="block text-xs font-bold uppercase tracking-wider text-[#26221E] mb-1.5">
                             Nama Lengkap
@@ -105,11 +117,35 @@
                             id="account-email"
                             type="email"
                             wire:model="email"
+                            x-model="draftEmail"
                             autocomplete="email"
                             class="w-full rounded-2xl border-2 border-[#26221E]/15 bg-white px-4 py-3 text-sm font-medium text-[#26221E] focus:outline-none focus:border-[#2D4235]"
                         >
                         @error('email')
                             <p class="text-[11px] text-[#8B231A] mt-1 font-semibold">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div
+                        x-show="emailChanged || hasPasswordError"
+                        x-transition
+                        class="rounded-2xl bg-amber-50/90 border border-amber-200 p-4 space-y-2"
+                    >
+                        <label for="account-profile-password" class="block text-xs font-bold uppercase tracking-wider text-amber-950">
+                            Konfirmasi Kata Sandi Saat Ini
+                        </label>
+                        <p class="text-[11px] text-amber-900/85 leading-relaxed">
+                            Demi keamanan akun, masukkan kata sandi saat ini untuk mengonfirmasi perubahan alamat email.
+                        </p>
+                        <x-password-input
+                            id="account-profile-password"
+                            wire:model="profile_current_password"
+                            autocomplete="current-password"
+                            placeholder="Masukkan kata sandi saat ini"
+                            input-class="w-full rounded-2xl border-2 border-amber-300/80 bg-white pl-4 pr-11 py-2.5 text-sm font-medium text-[#26221E] focus:outline-none focus:border-[#2D4235]"
+                        />
+                        @error('profile_current_password')
+                            <p class="text-[11px] text-[#8B231A] font-semibold">{{ $message }}</p>
                         @enderror
                     </div>
 

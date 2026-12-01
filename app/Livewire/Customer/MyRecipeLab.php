@@ -16,6 +16,16 @@ class MyRecipeLab extends Component
     use WithPagination;
 
     /**
+     * Pastikan hanya pengguna terautentikasi pada setiap lifecycle request (defense-in-depth).
+     */
+    public function boot(): void
+    {
+        if (! Auth::check()) {
+            abort(403);
+        }
+    }
+
+    /**
      * Pastikan hanya pengguna terautentikasi yang dapat mengakses.
      */
     public function mount()

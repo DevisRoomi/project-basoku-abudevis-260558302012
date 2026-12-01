@@ -22,19 +22,17 @@
         <main class="min-h-screen w-full flex">
             <!-- Sisi Kiri: Visual Split Editorial Sinematik (Shared Auth Shell) -->
             <div class="hidden lg:flex lg:w-1/2 relative bg-[#2D4235] overflow-hidden flex-col justify-between p-12 lg:p-16 text-[#F4EFE6]">
-                <!-- Video Latar Sinematik -->
+                <!-- Video Latar Sinematik (dimuat khusus layar desktop >= 1024px & bukan mode hemat data/reduced-motion) -->
                 <video
                     class="absolute inset-0 w-full h-full object-cover object-center opacity-30 pointer-events-none select-none"
-                    autoplay
                     muted
                     loop
                     playsinline
-                    preload="metadata"
+                    preload="none"
+                    data-desktop-src="{{ asset('videos/basoku-hero-opt.mp4') }}"
                     poster="{{ asset('videos/basoku-hero-poster.webp') }}"
                     aria-hidden="true"
-                >
-                    <source src="{{ asset('videos/basoku-hero-opt.mp4') }}" type="video/mp4">
-                </video>
+                ></video>
 
                 <!-- Dark Scrim Overlay -->
                 <div class="absolute inset-0 bg-gradient-to-t from-[#2D4235] via-[#2D4235]/75 to-transparent"></div>

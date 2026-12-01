@@ -58,13 +58,19 @@ class RecipeFormula extends Model
     }
 
     /**
-     * Ambil seluruh formula rasio dengan cache ringan (otomatis terinvalidasi saat admin mengubah formula).
+     * Ambil seluruh formula rasio dengan cache + memoization per-request dan fallback aman langsung ke DB bila cache bermasalah.
      *
      * @return EloquentCollection<int, RecipeFormula>
      */
     public static function cachedAll(): EloquentCollection
     {
-        $cached = Cache::get(self::CACHE_KEY);
+        $cached = null;
+
+        try {
+            $cached = Cache::memo()->get(self::CACHE_KEY);
+        } catch (\Throwable) {
+            return self::query()->orderBy('id')->get();
+        }
 
         if (is_array($cached)) {
             return self::hydrate($cached);
@@ -76,22 +82,26 @@ class RecipeFormula extends Model
 
         $formulas = self::query()->orderBy('id')->get();
 
-        Cache::put(
-            self::CACHE_KEY,
-            $formulas->map(fn (self $formula): array => $formula->getAttributes())->all(),
-            now()->addMinutes(10)
-        );
+        try {
+            Cache::memo()->put(
+                self::CACHE_KEY,
+                $formulas->map(fn (self $formula): array => $formula->getAttributes())->all(),
+                now()->addMinutes(10)
+            );
+        } catch (\Throwable) {
+            // Abaikan kegagalan penulisan cache agar query DB tetap mengembalikan data sah
+        }
 
         return $formulas;
     }
 
     /**
-     * Bersihkan cache formula rasio.
+     * Bersihkan cache formula rasio pada store maupun memoization per-request.
      */
     public static function clearCache(): null
     {
         try {
-            Cache::forget(self::CACHE_KEY);
+            Cache::memo()->forget(self::CACHE_KEY);
         } catch (\Throwable) {
             // Abaikan bila cache store belum siap
         }

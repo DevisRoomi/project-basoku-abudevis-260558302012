@@ -39,6 +39,9 @@ class Register extends Component
         $this->name = trim($this->name);
         $this->email = strtolower(trim($this->email));
 
+        // Hit sebelum validasi agar percobaan enumerasi email via rule 'unique' tetap terkena RateLimiter
+        RateLimiter::hit($throttleKey, 300);
+
         $this->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:150', 'unique:users,email'],
@@ -55,8 +58,6 @@ class Register extends Component
             'password.max' => 'Kata sandi maksimal 72 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
-
-        RateLimiter::hit($throttleKey, 300);
 
         $user = new User([
             'name' => $this->name,

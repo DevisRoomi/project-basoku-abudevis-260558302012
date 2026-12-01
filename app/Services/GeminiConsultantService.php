@@ -60,10 +60,23 @@ class GeminiConsultantService
 
             if ($response->successful()) {
                 $data = $response->json();
-                $reply = $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
+                $parts = $data['candidates'][0]['content']['parts'] ?? [];
+                $textParts = [];
 
-                if (is_string($reply) && trim($reply) !== '') {
-                    return trim($reply);
+                if (is_array($parts)) {
+                    foreach ($parts as $part) {
+                        if (is_array($part) && empty($part['thought']) && isset($part['text']) && is_string($part['text'])) {
+                            $trimmedPart = trim($part['text']);
+                            if ($trimmedPart !== '') {
+                                $textParts[] = $trimmedPart;
+                            }
+                        }
+                    }
+                }
+
+                $reply = implode("\n", $textParts);
+                if ($reply !== '') {
+                    return $reply;
                 }
             }
 
@@ -308,7 +321,12 @@ PROMPT;
             return "🌤️ **Waduh, saya konsultan adonan bakso jadi belum bisa mengecek cuaca langsung sedulur.**\n\nTapi kalau mau belanja daging segar atau giling adonan, Los Selepan Pasar Klakah buka setiap hari subuh **{$openHour} – {$closeHour} WIB**!";
         }
 
-        // 0b. Topik Kontak WhatsApp Penjual, Kritik, Saran, & Komplain (Jujur + Langsung ke WA Resmi Kios)
+        // 0b. Topik Kontak WhatsApp Penjual, Kritik, Masukan, & Komplain (hindari menangkap 'minta saran tepung' sebagai keluhan WA)
+        $isFeedbackOrSuggestionComplaint = (bool) preg_match(
+            '/\b(beri|kasih|kirim|sampaikan|tampung)\s+saran\b|\bkritik\s*(dan|&|\/)?\s*saran\b|\bsaran\s+(untuk|ke|buat|kepada)\s+(kios|basoku|penjual|toko|admin|pemilik|layanan)\b/i',
+            $q
+        );
+
         if (
             (bool) preg_match('/\bwa\b/i', $q) ||
             str_contains($q, 'whatsapp') ||
@@ -317,7 +335,8 @@ PROMPT;
             str_contains($q, 'nomor') ||
             str_contains($q, 'nomer') ||
             str_contains($q, 'kritik') ||
-            str_contains($q, 'saran') ||
+            str_contains($q, 'masukan') ||
+            $isFeedbackOrSuggestionComplaint ||
             str_contains($q, 'komplain') ||
             str_contains($q, 'keluhan') ||
             str_contains($q, 'lapor') ||

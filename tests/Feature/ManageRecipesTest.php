@@ -47,9 +47,9 @@ class ManageRecipesTest extends TestCase
         $this->get('/admin/resep')->assertRedirect('/masuk');
         $this->get('/admin/recipes')->assertRedirect('/masuk');
 
-        // 2. Pelanggan biasa ditolak / dialihkan
+        // 2. Pelanggan biasa ditolak dengan 403 Forbidden
         $customer = $this->getCustomerUser();
-        $this->actingAs($customer)->get('/admin/resep')->assertRedirect('/masuk');
+        $this->actingAs($customer)->get('/admin/resep')->assertForbidden();
     }
 
     public function test_admin_can_view_manage_recipes_page(): void

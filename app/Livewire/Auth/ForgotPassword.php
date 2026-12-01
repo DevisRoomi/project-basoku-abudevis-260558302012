@@ -43,15 +43,9 @@ class ForgotPassword extends Component
 
         RateLimiter::hit($throttleKey, 300);
 
-        $status = Password::sendResetLink(['email' => $this->email]);
+        Password::sendResetLink(['email' => $this->email]);
 
-        if ($status === Password::RESET_THROTTLED) {
-            $this->addError('email', 'Permintaan reset kata sandi terlalu cepat. Silakan tunggu sebentar lalu coba lagi.');
-
-            return;
-        }
-
-        // Pesan seragam (anti-user-enumeration) untuk menjaga kerahasiaan daftar akun terdaftar
+        // Pesan seragam (anti-user-enumeration) untuk seluruh status termasuk RESET_THROTTLED
         $this->statusMessage = 'Jika email tersebut terdaftar di BASOKU, tautan atur ulang kata sandi telah dikirimkan ke kotak masuk Anda. Periksa juga folder Spam atau Promosi.';
         $this->email = '';
     }

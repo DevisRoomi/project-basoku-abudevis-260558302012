@@ -77,6 +77,8 @@ class ResetPassword extends Component
                     'remember_token' => Str::random(60),
                 ])->save();
 
+                $user->revokeOtherSessions();
+
                 event(new PasswordReset($user));
             }
         );

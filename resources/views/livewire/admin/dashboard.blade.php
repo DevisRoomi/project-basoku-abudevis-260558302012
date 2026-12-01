@@ -326,7 +326,7 @@
                                 <!-- ID & Waktu -->
                                 <td class="py-4 px-6 whitespace-nowrap">
                                     <span class="font-extrabold font-mono text-[#26221E]">
-                                        #BSK-{{ str_pad((string) $order->id, 5, '0', STR_PAD_LEFT) }}
+                                        {{ $order->orderCode() }}
                                     </span>
                                     <span class="block text-[10px] text-[#5A534A] mt-0.5">
                                         {{ $order->created_at ? $order->created_at->format('d M Y, H:i') : '-' }}
@@ -749,9 +749,11 @@
 
             if (window.__basokuChartsNavHandler) {
                 document.removeEventListener('livewire:navigated', window.__basokuChartsNavHandler);
+                window.removeEventListener('basoku:chart-ready', window.__basokuChartsNavHandler);
             }
             window.__basokuChartsNavHandler = () => initBasokuCharts(0);
             document.addEventListener('livewire:navigated', window.__basokuChartsNavHandler);
+            window.addEventListener('basoku:chart-ready', window.__basokuChartsNavHandler);
 
             if (document.readyState === 'complete' || document.readyState === 'interactive') {
                 initBasokuCharts(0);

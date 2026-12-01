@@ -101,31 +101,39 @@ class KioskSetting extends Model
     public static function clearCache(): void
     {
         try {
-            Cache::forget(self::CACHE_KEY);
+            Cache::memo()->forget(self::CACHE_KEY);
         } catch (\Throwable) {
             // Abaikan bila store cache belum siap
         }
     }
 
     /**
-     * Baca override dari cache/DB secara aman (tidak pernah gagal sebelum migrasi dijalankan).
+     * Baca override dari cache/DB secara aman dengan memoization per-request (tidak pernah gagal sebelum migrasi dijalankan).
      *
      * @return array<string, string|null>
      */
     protected static function loadOverrides(): array
     {
         try {
-            $cached = Cache::get(self::CACHE_KEY);
+            $cached = Cache::memo()->get(self::CACHE_KEY);
             if (is_array($cached)) {
                 return $cached;
             }
+        } catch (\Throwable) {
+            // Lanjutkan fallback baca langsung dari database
+        }
 
+        try {
             $rows = self::query()
                 ->whereIn('key', self::ALLOWED_KEYS)
                 ->pluck('value', 'key')
                 ->all();
 
-            Cache::put(self::CACHE_KEY, $rows, now()->addHour());
+            try {
+                Cache::memo()->put(self::CACHE_KEY, $rows, now()->addHour());
+            } catch (\Throwable) {
+                // Abaikan bila store cache sedang tidak tersedia
+            }
 
             return $rows;
         } catch (\Throwable) {

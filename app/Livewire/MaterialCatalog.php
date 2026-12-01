@@ -56,7 +56,7 @@ class MaterialCatalog extends Component
     public function mount(): void
     {
         $this->sellerWaNumber = (string) config('services.kiosk.wa_number', '6285122797969');
-        $this->pickupTime = now()->addDay()->setTime(8, 0)->format('Y-m-d\TH:i');
+        $this->pickupTime = CheckoutHelper::defaultPickupTime();
     }
 
     /**
@@ -140,7 +140,7 @@ class MaterialCatalog extends Component
         }
 
         if (empty($this->pickupTime)) {
-            $this->pickupTime = now()->addDay()->setTime(8, 0)->format('Y-m-d\TH:i');
+            $this->pickupTime = CheckoutHelper::defaultPickupTime();
         }
 
         $this->resetConfirmedOrder();
@@ -201,10 +201,36 @@ class MaterialCatalog extends Component
             return;
         }
 
-        $materials = Material::whereIn('id', array_keys($activeItems))
-            ->where('is_available', true)
+        $requestedIds = array_values(array_map('intval', array_keys($activeItems)));
+        $allMatchedMaterials = Material::query()
+            ->whereIn('id', $requestedIds)
             ->get()
             ->keyBy('id');
+
+        $unavailableNames = [];
+        $materials = collect();
+        foreach ($requestedIds as $requestedId) {
+            $matched = $allMatchedMaterials->get($requestedId);
+            if (! $matched) {
+                $unavailableNames[] = "Bahan #{$requestedId}";
+
+                continue;
+            }
+            if (! $matched->is_available) {
+                $unavailableNames[] = $matched->name;
+
+                continue;
+            }
+            $materials->put($requestedId, $matched);
+        }
+
+        if ($unavailableNames !== []) {
+            $this->selectedItems = array_intersect_key($activeItems, $materials->all());
+            $namesText = implode(', ', $unavailableNames);
+            $this->addError('cart', "Sebagian bahan di keranjang baru saja habis atau tidak tersedia ({$namesText}). Keranjang sudah diperbarui — silakan periksa ulang sebelum checkout.");
+
+            return;
+        }
 
         $orderItemsData = [];
         $totalPrice = 0.0;
@@ -270,7 +296,7 @@ class MaterialCatalog extends Component
         });
 
         // Susun pesan WhatsApp
-        $orderCode = CheckoutHelper::formatOrderCode($order->id);
+        $orderCode = CheckoutHelper::formatOrderCode($order);
         $pickupFormatted = Carbon::parse($this->pickupTime)->format('d M Y, H:i');
         $lines = [];
         $lines[] = '*PESANAN BELANJA BAHAN KIOS - BASOKU*';
@@ -302,7 +328,7 @@ class MaterialCatalog extends Component
         $this->confirmedOrderTotal = round($totalPrice, 2);
         $this->confirmedPickupLabel = $pickupFormatted.' WIB';
         $this->confirmedWaUrl = 'https://wa.me/'.$waNumber.'?text='.$waText;
-        $this->confirmedTrackUrl = CheckoutHelper::trackOrderUrl($order->id);
+        $this->confirmedTrackUrl = CheckoutHelper::trackOrderUrl($order);
         $this->showDirectCheckoutModal = true;
     }
 

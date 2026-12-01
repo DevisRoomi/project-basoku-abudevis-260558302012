@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -61,5 +62,31 @@ class User extends Authenticatable
     public function isCustomer(): bool
     {
         return $this->role === 'customer';
+    }
+
+    /**
+     * Hapus sesi login aktif milik pengguna pada perangkat lain di tabel sessions (driver database).
+     */
+    public function revokeOtherSessions(?string $exceptSessionId = null): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        try {
+            $table = (string) config('session.table', 'sessions');
+            $connection = config('session.connection');
+            $query = ($connection ? DB::connection((string) $connection) : DB::connection())
+                ->table($table)
+                ->where('user_id', $this->getKey());
+
+            if ($exceptSessionId !== null && $exceptSessionId !== '') {
+                $query->where('id', '!=', $exceptSessionId);
+            }
+
+            $query->delete();
+        } catch (\Throwable) {
+            // Abaikan bila tabel sessions belum tersedia pada lingkungan tertentu
+        }
     }
 }

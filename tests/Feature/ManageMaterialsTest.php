@@ -43,7 +43,7 @@ class ManageMaterialsTest extends TestCase
         ]);
 
         $response = $this->actingAs($customer)->get('/admin/bahan');
-        $response->assertRedirect('/masuk');
+        $response->assertForbidden();
     }
 
     public function test_admin_can_view_materials_table(): void

@@ -3,9 +3,7 @@
 use App\Livewire\TrackOrder;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-})->name('home');
+Route::view('/', 'welcome')->name('home');
 
 Route::view('/sejarah-bakso', 'bakso-history')->name('bakso.history');
 Route::view('/kalkulator', 'calculator-page')->name('calculator');

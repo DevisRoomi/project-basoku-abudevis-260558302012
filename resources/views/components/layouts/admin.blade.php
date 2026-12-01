@@ -12,11 +12,8 @@
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=playfair-display:400,600,700,800,900&display=swap" rel="stylesheet" />
 
-        <!-- Chart.js via CDN (versi terpin untuk kestabilan produksi) -->
-        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
-
-        <!-- Styles / Scripts -->
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        <!-- Styles / Scripts (Chart.js dibundel lokal khusus panel admin via Vite) -->
+        @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/admin-charts.js'])
         @livewireStyles
     </head>
     <body class="h-full bg-[#FAF6F0] text-[#161210] font-sans antialiased selection:bg-[#C83B2B] selection:text-[#FAF6F0]">

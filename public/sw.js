@@ -1,8 +1,10 @@
 // Service Worker Minimalis BASOKU — Static Asset Cache Only (Aman untuk Sesi Login)
-const CACHE_NAME = 'basoku-static-v3';
+const CACHE_NAME = 'basoku-static-v4';
 const ASSETS_TO_CACHE = [
   '/manifest.json',
-  '/favicon.svg'
+  '/favicon.svg',
+  '/images/icon-192.png',
+  '/images/apple-touch-icon.png'
 ];
 
 const STATIC_PATH_PREFIXES = [

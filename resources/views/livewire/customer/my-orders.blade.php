@@ -1,4 +1,4 @@
-<div class="min-h-screen flex flex-col justify-between text-[#26221E] bg-motif-kawung" wire:poll.15s>
+<div class="min-h-screen flex flex-col justify-between text-[#26221E] bg-motif-kawung" @if ($hasActiveOrders) wire:poll.15s @endif>
     <!-- Navbar Publik -->
     <x-navbar />
 
@@ -11,10 +11,12 @@
                     <span class="text-xs font-mono font-bold tracking-[0.2em] uppercase text-[#D8E0D3]">
                         Area Pelanggan
                     </span>
-                    <span class="text-xs text-[#D8E0D3]/80 flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                        Live Update Antrean (15 dtk)
-                    </span>
+                    @if ($hasActiveOrders)
+                        <span class="text-xs text-[#D8E0D3]/80 flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            Live Update Antrean (15 dtk)
+                        </span>
+                    @endif
                 </div>
                 <h1 class="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
                     Pesanan & Antrean Saya
@@ -120,7 +122,7 @@
                     $isProcessing = in_array(strtolower((string) $order->status), ['processing', 'diproses'], true);
                     $isCompleted = in_array(strtolower((string) $order->status), ['completed', 'selesai'], true);
                     $isCancelled = in_array(strtolower((string) $order->status), ['cancelled', 'batal', 'dibatalkan'], true);
-                    $orderCode = '#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT);
+                    $orderCode = $order->orderCode();
                 @endphp
 
                 <div wire:key="customer-order-{{ $order->id }}" class="bg-[#FAF7F2] rounded-3xl border border-[#26221E]/10 shadow-xs overflow-hidden transition-all hover:shadow-md">
@@ -221,7 +223,9 @@
                                     type="button"
                                     wire:click="cancelOrder({{ $order->id }})"
                                     wire:confirm="Yakin ingin membatalkan pesanan {{ $orderCode }}? Pesanan yang dibatalkan tidak akan diproses oleh kios."
-                                    class="px-3.5 py-2 rounded-full text-xs font-bold border border-rose-300 bg-rose-50 hover:bg-rose-700 hover:text-white text-rose-800 transition-all cursor-pointer"
+                                    wire:loading.attr="disabled"
+                                    wire:target="cancelOrder({{ $order->id }})"
+                                    class="px-3.5 py-2 rounded-full text-xs font-bold border border-rose-300 bg-rose-50 hover:bg-rose-700 hover:text-white text-rose-800 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
                                     Batalkan
                                 </button>
@@ -263,6 +267,8 @@
                                 @forelse ($visibleOrderItems as $item)
                                     @php
                                         $isOwnMeatItem = $order->isOwnMeat() && (float) $item->subtotal <= 0;
+                                        $isRoundedCashItem = ! $isOwnMeatItem
+                                            && abs(round((float) $item->quantity * (float) $item->unit_price) - round((float) $item->subtotal)) >= 1;
                                     @endphp
                                     <div wire:key="order-item-{{ $item->id }}" class="p-3.5 flex items-center justify-between text-xs">
                                         <div class="space-y-0.5">
@@ -270,6 +276,8 @@
                                             <span class="text-[#5A534A] block text-[11px] font-mono">
                                                 @if ($isOwnMeatItem)
                                                     {{ (float) $item->quantity }} {{ $item->unit }} &bull; Daging milik pelanggan
+                                                @elseif ($isRoundedCashItem)
+                                                    {{ (float) $item->quantity }} {{ $item->unit }} &bull; Bulat tunai los Rp 500
                                                 @else
                                                     {{ (float) $item->quantity }} {{ $item->unit }} &times; Rp {{ number_format($item->unit_price, 0, ',', '.') }}
                                                 @endif

@@ -84,6 +84,9 @@ class AiConsultant extends Component
             $this->question = $customText;
         }
 
+        // Trim sebelum validasi agar input spasi kosong ('   ') tertolak sebelum menyentuh Gemini API
+        $this->question = trim($this->question);
+
         $this->validate([
             'question' => ['required', 'string', 'min:3', 'max:500'],
         ], [
@@ -102,7 +105,7 @@ class AiConsultant extends Component
         RateLimiter::hit($throttleKey, 300);
 
         $this->isOpen = true;
-        $userPrompt = trim($this->question);
+        $userPrompt = $this->question;
         $currentTime = now()->format('H:i');
 
         // 1. Simpan pesan pengguna ke riwayat
@@ -121,12 +124,16 @@ class AiConsultant extends Component
             'history' => $this->chatHistory,
         ]);
 
-        // 4. Masukkan jawaban asisten ke riwayat
+        // 4. Masukkan jawaban asisten ke riwayat & batasi maksimal 30 pesan terakhir agar payload Livewire tetap ramping
         $this->chatHistory[] = [
             'role' => 'assistant',
             'message' => $assistantReply,
             'time' => now()->format('H:i'),
         ];
+
+        if (count($this->chatHistory) > 30) {
+            $this->chatHistory = array_values(array_slice($this->chatHistory, -30));
+        }
     }
 
     /**

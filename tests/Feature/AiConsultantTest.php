@@ -366,4 +366,61 @@ class AiConsultantTest extends TestCase
             ->assertSeeHtml('href="https://wa.me/6285122797969"')
             ->assertDontSeeHtml('<script>alert(1)</script>');
     }
+
+    public function test_ai_consultant_rejects_whitespace_only_input_and_caps_chat_history(): void
+    {
+        Config::set('services.gemini.key', null);
+
+        Livewire::test(AiConsultant::class)
+            ->set('question', '     ')
+            ->call('sendMessage')
+            ->assertHasErrors(['question' => 'required']);
+
+        $component = Livewire::test(AiConsultant::class);
+        for ($i = 1; $i <= 18; $i++) {
+            RateLimiter::clear('ai-consultant|127.0.0.1');
+            $component->set('question', "Pertanyaan uji panjang riwayat ke {$i}")
+                ->call('sendMessage')
+                ->assertHasNoErrors();
+        }
+
+        $this->assertLessThanOrEqual(30, count($component->get('chatHistory')));
+    }
+
+    public function test_gemini_multi_part_skips_thought_parts_and_whitelists_only_official_kiosk_wa_link(): void
+    {
+        Config::set('services.kiosk.wa_number', '6285122797969');
+        Config::set('services.gemini.key', 'test-key');
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'parts' => [
+                                ['thought' => true, 'text' => 'Pemikiran internal rahasia model'],
+                                ['text' => 'Gunakan rasio tepung yang pas.'],
+                                ['text' => 'WA resmi: https://wa.me/6285122797969 bukan https://wa.me/6289999999999'],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        Livewire::test(AiConsultant::class)
+            ->set('question', 'Minta tips bakso dan nomor WA resmi')
+            ->call('sendMessage')
+            ->assertSee('Gunakan rasio tepung yang pas.')
+            ->assertDontSee('Pemikiran internal rahasia model')
+            ->assertSeeHtml('href="https://wa.me/6285122797969"')
+            ->assertDontSeeHtml('href="https://wa.me/6289999999999"');
+
+        // Pertanyaan kuliner dengan kata 'saran' tidak boleh tersesat ke fallback kritik/WA
+        Config::set('services.gemini.key', null);
+        $service = new GeminiConsultantService;
+        $reply = $service->ask('Minta saran takaran tepung tapioka yang pas');
+        $this->assertStringContainsString('Rasio Tepung', $reply);
+        $this->assertStringNotContainsString('tidak tersimpan otomatis ke database', $reply);
+    }
 }

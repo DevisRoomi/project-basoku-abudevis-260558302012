@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Order extends Model
 {
     use HasFactory;
+
+    /**
+     * Alfabet aman untuk kode pelacakan acak (tanpa karakter ambigu 0/O/1/I).
+     */
+    public const TRACKING_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
     /**
      * Peta alias status kanonik Inggris & legacy Indonesia sebagai satu sumber kebenaran.
@@ -36,6 +42,7 @@ class Order extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'tracking_code',
         'user_id',
         'customer_name',
         'customer_phone',
@@ -49,6 +56,15 @@ class Order extends Model
         'cancelled_by',
         'cancelled_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $order): void {
+            if (empty($order->tracking_code)) {
+                $order->tracking_code = self::generateUniqueTrackingCode();
+            }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -64,6 +80,51 @@ class Order extends Model
             'grinding_fee' => 'decimal:2',
             'total_price' => 'decimal:2',
         ];
+    }
+
+    /**
+     * Otomatis normalisasi kolom status saat disimpan agar index SQL tetap sargable & bersih.
+     */
+    protected function status(): Attribute
+    {
+        return Attribute::make(
+            set: fn (?string $value): string => self::normalizeStatus($value),
+        );
+    }
+
+    /**
+     * Hasilkan kode pelacakan acak non-berurutan yang unik (mis. BSK-7K9M2P).
+     */
+    public static function generateUniqueTrackingCode(): string
+    {
+        $alphabet = self::TRACKING_ALPHABET;
+        $maxIndex = strlen($alphabet) - 1;
+
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $suffix = '';
+            for ($i = 0; $i < 6; $i++) {
+                $suffix .= $alphabet[random_int(0, $maxIndex)];
+            }
+
+            $candidate = 'BSK-'.$suffix;
+            if (! self::query()->where('tracking_code', $candidate)->exists()) {
+                return $candidate;
+            }
+        }
+
+        return 'BSK-'.strtoupper(bin2hex(random_bytes(4)));
+    }
+
+    /**
+     * Format kode tampilan pesanan (#BSK-7K9M2P untuk pesanan baru, atau fallback #BSK-00001 untuk data legacy).
+     */
+    public function orderCode(): string
+    {
+        if (is_string($this->tracking_code) && trim($this->tracking_code) !== '') {
+            return '#'.ltrim(strtoupper(trim($this->tracking_code)), '#');
+        }
+
+        return '#BSK-'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -88,6 +149,14 @@ class Order extends Model
     public function isOwnMeat(): bool
     {
         return in_array((string) $this->start_type, ['own_meat', 'bring_own_meat'], true);
+    }
+
+    /**
+     * Cek apakah status pesanan masih aktif (menunggu atau sedang diproses).
+     */
+    public function isActiveStatus(): bool
+    {
+        return in_array(self::normalizeStatus($this->status), ['pending', 'processing'], true);
     }
 
     /**

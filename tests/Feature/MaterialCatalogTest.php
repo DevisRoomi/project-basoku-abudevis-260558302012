@@ -157,6 +157,30 @@ class MaterialCatalogTest extends TestCase
         $this->assertDatabaseMissing('orders', ['customer_name' => 'Pembeli Test']);
     }
 
+    public function test_direct_checkout_aborts_whole_order_if_any_cart_item_becomes_unavailable(): void
+    {
+        $tapioka = Material::where('name', 'Tepung Tapioka')->firstOrFail();
+        $egg = Material::where('name', 'Telur Ayam')->firstOrFail();
+        $pickup = now()->addDay()->setTime(8, 0)->format('Y-m-d\TH:i');
+
+        $component = Livewire::test(MaterialCatalog::class)
+            ->call('incrementItem', $tapioka->id)
+            ->call('incrementItem', $egg->id)
+            ->call('openDirectCheckout');
+
+        // Simulasikan stok Telur Ayam habis sesaat sebelum pembeli menekan tombol konfirmasi
+        $egg->update(['is_available' => false]);
+
+        $component->set('customerName', 'Pembeli Anti Parsial')
+            ->set('customerPhone', '081234567890')
+            ->set('pickupTime', $pickup)
+            ->call('processDirectCheckout')
+            ->assertHasErrors(['cart'])
+            ->assertSee('Telur Ayam');
+
+        $this->assertDatabaseMissing('orders', ['customer_name' => 'Pembeli Anti Parsial']);
+    }
+
     public function test_catalog_orders_categories_logically_and_groups_pelengkap_together(): void
     {
         Livewire::test(MaterialCatalog::class)

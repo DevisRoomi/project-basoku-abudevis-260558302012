@@ -33,6 +33,35 @@ window.basokuTrapFocus = (container, event) => {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+    // Hormati prefers-reduced-motion & mode Hemat Data (saveData), serta lazy-load video auth khusus desktop >= 1024px
+    function initMediaPreferences() {
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const saveDataEnabled = Boolean(navigator.connection && navigator.connection.saveData);
+        const disableAutoplay = prefersReducedMotion || saveDataEnabled;
+
+        if (disableAutoplay) {
+            document.querySelectorAll('video[autoplay]').forEach((video) => {
+                video.pause();
+                video.removeAttribute('autoplay');
+            });
+        }
+
+        const isDesktopViewport = window.matchMedia('(min-width: 1024px)').matches;
+        document.querySelectorAll('video[data-desktop-src]').forEach((video) => {
+            if (!isDesktopViewport || disableAutoplay) {
+                return;
+            }
+            if (!video.querySelector('source')) {
+                const source = document.createElement('source');
+                source.src = video.dataset.desktopSrc;
+                source.type = 'video/mp4';
+                video.appendChild(source);
+                video.load();
+                video.play().catch(() => {});
+            }
+        });
+    }
+
     // Sembunyikan elemen video jika gagal dimuat agar latar gelap editorial tetap tampil rapi
     const heroVideo = document.getElementById('hero-video');
     if (heroVideo) {
@@ -175,15 +204,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    initMediaPreferences();
     initHeroMotionSystem();
     initMotionGraphics();
 
     // Re-check on Livewire DOM morphs
     document.addEventListener('livewire:navigated', () => {
+        initMediaPreferences();
         initHeroMotionSystem();
         initMotionGraphics();
     });
     document.addEventListener('livewire:initialized', () => {
+        initMediaPreferences();
         initHeroMotionSystem();
         initMotionGraphics();
     });

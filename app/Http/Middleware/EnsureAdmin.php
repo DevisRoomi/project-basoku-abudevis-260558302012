@@ -13,8 +13,12 @@ class EnsureAdmin
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->user() || $request->user()->role !== 'admin') {
-            return redirect('/masuk');
+        if (! $request->user()) {
+            return redirect()->route('login');
+        }
+
+        if ($request->user()->role !== 'admin') {
+            abort(403, 'Akses khusus administrator BASOKU.');
         }
 
         return $next($request);

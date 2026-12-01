@@ -79,33 +79,37 @@ class RecipeCalculatorTest extends TestCase
         Livewire::test(RecipeCalculator::class)
             ->set('calculationMode', 'budget')
             ->set('budget', 50000)
-            ->assertSet('budgetError', 'Anggaran Anda belum mencukupi. Minimal butuh Rp 79.960 untuk racikan standar 500 gram.')
+            ->assertSet('budgetError', 'Anggaran Anda belum mencukupi. Minimal butuh Rp 88.000 untuk belanja kemasan pasar racikan standar 500 gram.')
             ->assertSee('Anggaran Belum Mencukupi')
-            ->assertSee('Minimal butuh Rp 79.960 untuk racikan standar 500 gram.')
+            ->assertSee('Minimal butuh Rp 88.000 untuk belanja kemasan pasar racikan standar 500 gram.')
             ->assertSet('breakdown', [])
             ->assertSet('totalProportionalCost', 0.0);
     }
 
     public function test_budget_mode_calculates_meat_weight_when_budget_is_sufficient(): void
     {
-        Livewire::test(RecipeCalculator::class)
+        $component = Livewire::test(RecipeCalculator::class)
             ->set('calculationMode', 'budget')
             ->set('budget', 100000)
             ->assertSet('budgetError', null)
-            ->assertSet('meatWeight', 625)
+            ->assertSet('meatWeight', 577)
             ->assertDontSee('Anggaran Belum Mencukupi')
-            ->assertSee('625 g');
+            ->assertSee('577 g');
+
+        $this->assertLessThanOrEqual(100000.0, (float) $component->get('totalMarketCost'));
     }
 
     public function test_budget_mode_with_own_meat_has_lower_minimum_threshold(): void
     {
-        Livewire::test(RecipeCalculator::class)
+        $component = Livewire::test(RecipeCalculator::class)
             ->set('startType', 'own_meat')
             ->set('calculationMode', 'budget')
             ->set('budget', 50000)
             ->assertSet('budgetError', null)
-            ->assertSet('meatWeight', 2510)
+            ->assertSet('meatWeight', 2500)
             ->assertDontSee('Anggaran Belum Mencukupi');
+
+        $this->assertLessThanOrEqual(50000.0, (float) $component->get('totalMarketCost'));
     }
 
     public function test_open_and_close_checkout_modal(): void
@@ -173,17 +177,18 @@ class RecipeCalculatorTest extends TestCase
             'subtotal' => 70000.00,
         ]);
 
-        // Tapioka (seimbang resmi 1:1): butuh 500g, beli kemasan utuh 1 pack @500g = Rp 9.000
+        // Tapioka (seimbang resmi 1:1): butuh 500g, beli kemasan utuh 1 Pack @500g = Rp 9.000
         $this->assertDatabaseHas('order_items', [
             'order_id' => $order->id,
-            'material_name' => 'Tepung Tapioka',
-            'quantity' => 500.000,
-            'unit_price' => 18.00,
+            'material_name' => 'Tepung Tapioka (pakai 500g)',
+            'quantity' => 1.000,
+            'unit' => 'Pack',
+            'unit_price' => 9000.00,
             'subtotal' => 9000.00,
         ]);
 
         // 3. Assert confirmation modal stays open with #BSK- order code, single Jasa Selepan WA URL, and track URL
-        $expectedOrderCode = '#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT);
+        $expectedOrderCode = $order->orderCode();
         $test->assertSet('showCheckoutModal', true)
             ->assertSet('confirmedOrderCode', $expectedOrderCode)
             ->assertSee('Pesanan Berhasil Dicatat')
@@ -850,5 +855,50 @@ class RecipeCalculatorTest extends TestCase
         $this->assertStringContainsString('wire:model.live.blur="customFlourRatio"', $html);
         $this->assertStringNotContainsString('wire:model.blur="customFlourRatio"', $html);
         $this->assertStringNotContainsString('wire:model.live.debounce.200ms="customFlourRatio"', $html);
+    }
+
+    public function test_checkout_aborts_if_extra_item_becomes_unavailable_before_confirmation(): void
+    {
+        $egg = Material::where('name', 'Telur Ayam')->firstOrFail();
+        $pickupDate = now()->addDay()->setTime(9, 0)->format('Y-m-d\TH:i');
+
+        $component = Livewire::test(RecipeCalculator::class)
+            ->set('meatWeight', 500)
+            ->call('incrementExtra', $egg->id)
+            ->call('openCheckout');
+
+        // Simulasikan bahan tambahan habis sebelum tombol konfirmasi ditekan
+        $egg->update(['is_available' => false]);
+
+        $component->set('customerName', 'Pak Hendro Anti Parsial')
+            ->set('customerPhone', '081234567890')
+            ->set('pickupTime', $pickupDate)
+            ->call('processCheckout')
+            ->assertHasErrors(['calculation'])
+            ->assertSee('Telur Ayam');
+
+        $this->assertDatabaseMissing('orders', ['customer_name' => 'Pak Hendro Anti Parsial']);
+    }
+
+    public function test_transferring_two_meats_and_flour_packs_keeps_primary_meat_and_maps_flour_ratio(): void
+    {
+        $beef = Material::where('name', 'Daging Sapi')->firstOrFail();
+        $chicken = Material::where('name', 'Daging Ayam')->firstOrFail();
+        $tapioka = Material::where('name', 'Tepung Tapioka')->firstOrFail();
+
+        session(['selected_materials' => [
+            $beef->id => 1,    // 1.000g daging sapi (dipilih sebagai daging utama)
+            $chicken->id => 1, // daging kedua berbeda jenis -> diabaikan dengan notifikasi
+            $tapioka->id => 2, // 2 pack @500g = 1.000g tepung -> rasio kustom 100%
+        ]]);
+
+        Livewire::test(RecipeCalculator::class)
+            ->assertSet('startType', 'start_from_zero')
+            ->assertSet('meatType', 'sapi')
+            ->assertSet('meatWeight', 1000)
+            ->assertSet('flourType', 'tapioka')
+            ->assertSet('preference', 'kustom')
+            ->assertSet('customFlourRatio', 100)
+            ->assertSee('Kalkulator hanya mendukung 1 jenis daging utama');
     }
 }

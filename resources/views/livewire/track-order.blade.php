@@ -1,4 +1,4 @@
-<div class="min-h-screen flex flex-col justify-between text-[#26221E] bg-motif-kawung" @if ($order) wire:poll.15s @endif>
+<div class="min-h-screen flex flex-col justify-between text-[#26221E] bg-motif-kawung" @if ($shouldPoll) wire:poll.15s @endif>
     <x-navbar />
 
     <!-- Editorial Deep Sage Header -->
@@ -31,7 +31,7 @@
                         id="track-order-code"
                         type="text"
                         wire:model="orderCode"
-                        placeholder="#BSK-00001"
+                        placeholder="#BSK-7K9M2P"
                         class="w-full rounded-2xl border-2 border-[#26221E]/15 bg-white px-4 py-3 text-sm font-mono font-semibold text-[#26221E] focus:outline-none focus:border-[#2D4235]"
                     >
                     @error('orderCode')
@@ -89,7 +89,7 @@
                 $isProcessing = in_array($status, ['processing', 'diproses'], true);
                 $isCompleted = in_array($status, ['completed', 'selesai'], true);
                 $isCancelled = in_array($status, ['cancelled', 'batal', 'dibatalkan'], true);
-                $orderCodeLabel = '#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT);
+                $orderCodeLabel = $order->orderCode();
             @endphp
 
             <div class="bg-[#FAF7F2] rounded-3xl border border-[#26221E]/10 shadow-md overflow-hidden">
@@ -100,10 +100,12 @@
                             <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-white/15 text-white">
                                 {{ $orderCodeLabel }}
                             </span>
-                            <span class="text-xs text-[#D8E0D3] flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                                Auto-refresh 15 detik
-                            </span>
+                            @if ($shouldPoll)
+                                <span class="text-xs text-[#D8E0D3] flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                    Auto-refresh 15 detik
+                                </span>
+                            @endif
                         </div>
                         <h2 class="text-2xl font-bold text-white mt-2" style="font-family: 'Playfair Display', Georgia, serif;">
                             Pesanan atas nama {{ $order->customer_name }}
@@ -189,15 +191,24 @@
                             >
                                 Hubungi Kios via WhatsApp
                             </a>
-                            @if ($isPending)
+                            @if ($isPending && $order->user_id === null)
                                 <button
                                     type="button"
                                     wire:click="cancelTrackedOrder"
                                     wire:confirm="Yakin ingin membatalkan pesanan {{ $orderCodeLabel }}? Pesanan yang dibatalkan tidak akan diproses oleh kios."
-                                    class="px-4 py-2.5 rounded-full border border-rose-300 bg-rose-50 hover:bg-rose-700 hover:text-white text-xs font-bold text-rose-800 transition-colors cursor-pointer"
+                                    wire:loading.attr="disabled"
+                                    wire:target="cancelTrackedOrder"
+                                    class="px-4 py-2.5 rounded-full border border-rose-300 bg-rose-50 hover:bg-rose-700 hover:text-white text-xs font-bold text-rose-800 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
                                     Batalkan Pesanan
                                 </button>
+                            @elseif ($isPending && $order->user_id !== null)
+                                <a
+                                    href="{{ auth()->check() ? route('customer.orders') : route('login') }}"
+                                    class="inline-flex items-center px-4 py-2.5 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-900 transition-colors"
+                                >
+                                    Kelola di Pesanan Saya
+                                </a>
                             @endif
                             <button
                                 type="button"

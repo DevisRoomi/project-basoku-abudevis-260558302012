@@ -75,8 +75,8 @@ class CustomerOrderTest extends TestCase
         $this->actingAs($user1);
 
         Livewire::test(MyOrders::class)
-            ->assertSee('#BSK-'.str_pad($orderUser1->id, 5, '0', STR_PAD_LEFT))
-            ->assertDontSee('#BSK-'.str_pad($orderUser2->id, 5, '0', STR_PAD_LEFT));
+            ->assertSee($orderUser1->orderCode())
+            ->assertDontSee($orderUser2->orderCode());
     }
 
     public function test_customer_can_filter_orders_by_status(): void
@@ -112,12 +112,12 @@ class CustomerOrderTest extends TestCase
         Livewire::test(MyOrders::class)
             ->call('filterByStatus', 'pending')
             ->assertSet('statusFilter', 'pending')
-            ->assertSee('#BSK-'.str_pad($orderPending->id, 5, '0', STR_PAD_LEFT))
-            ->assertDontSee('#BSK-'.str_pad($orderCompleted->id, 5, '0', STR_PAD_LEFT))
+            ->assertSee($orderPending->orderCode())
+            ->assertDontSee($orderCompleted->orderCode())
             ->call('filterByStatus', 'completed')
             ->assertSet('statusFilter', 'completed')
-            ->assertSee('#BSK-'.str_pad($orderCompleted->id, 5, '0', STR_PAD_LEFT))
-            ->assertDontSee('#BSK-'.str_pad($orderPending->id, 5, '0', STR_PAD_LEFT));
+            ->assertSee($orderCompleted->orderCode())
+            ->assertDontSee($orderPending->orderCode());
     }
 
     public function test_customer_can_toggle_order_items_breakdown(): void
@@ -227,8 +227,8 @@ class CustomerOrderTest extends TestCase
             ->assertSee('Menunggu (1)')
             ->assertSee('Dibatalkan (1)')
             ->call('filterByStatus', 'cancelled')
-            ->assertSee('#BSK-'.str_pad((string) $cancelledOrder->id, 5, '0', STR_PAD_LEFT))
-            ->assertDontSee('#BSK-'.str_pad((string) $pendingOrder->id, 5, '0', STR_PAD_LEFT));
+            ->assertSee($cancelledOrder->orderCode())
+            ->assertDontSee($pendingOrder->orderCode());
     }
 
     public function test_customer_can_self_cancel_own_pending_order_only_and_cannot_cancel_processing_or_others(): void
@@ -304,5 +304,43 @@ class CustomerOrderTest extends TestCase
             ->call('filterByStatus', 'cancelled')
             ->assertSee('Pesanan Dibatalkan oleh Anda')
             ->assertSee('Pesanan Dibatalkan oleh Kios');
+    }
+
+    public function test_guest_cannot_invoke_my_orders_livewire_and_terminal_only_orders_disable_polling(): void
+    {
+        Livewire::test(MyOrders::class)
+            ->assertForbidden();
+
+        $user = User::factory()->create(['role' => 'customer']);
+
+        Order::create([
+            'user_id' => $user->id,
+            'customer_name' => $user->name,
+            'start_type' => 'start_from_zero',
+            'preference' => 'seimbang',
+            'meat_weight' => 500,
+            'grinding_fee' => 7500,
+            'total_price' => 88000,
+            'status' => 'completed',
+            'pickup_at' => now()->addHours(2),
+        ]);
+
+        $completedOnly = Livewire::actingAs($user)->test(MyOrders::class);
+        $this->assertStringNotContainsString('wire:poll.15s', $completedOnly->html());
+
+        Order::create([
+            'user_id' => $user->id,
+            'customer_name' => $user->name,
+            'start_type' => 'start_from_zero',
+            'preference' => 'seimbang',
+            'meat_weight' => 500,
+            'grinding_fee' => 7500,
+            'total_price' => 88000,
+            'status' => 'pending',
+            'pickup_at' => now()->addHours(3),
+        ]);
+
+        $withActive = Livewire::actingAs($user)->test(MyOrders::class);
+        $this->assertStringContainsString('wire:poll.15s', $withActive->html());
     }
 }

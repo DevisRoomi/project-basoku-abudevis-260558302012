@@ -4,13 +4,16 @@ namespace Tests\Feature;
 
 use App\Livewire\Account\ManageAccount;
 use App\Livewire\Auth\ForgotPassword;
+use App\Livewire\Auth\Register;
 use App\Livewire\Auth\ResetPassword;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -27,7 +30,12 @@ class SecurityAndAccountTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+            ->assertHeader('Content-Security-Policy')
             ->assertHeaderMissing('Strict-Transport-Security');
+
+        $csp = (string) $response->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("default-src 'self'", $csp);
+        $this->assertStringNotContainsString('cdn.jsdelivr.net', $csp);
 
         $httpsResponse = $this->get('https://basoku.test/masuk');
 
@@ -131,10 +139,31 @@ class SecurityAndAccountTest extends TestCase
             ->assertSeeLivewire(ManageAccount::class)
             ->assertSee('Pengaturan Akun');
 
+        // Ubah nama saja tanpa ubah email tidak meminta kata sandi saat ini
+        Livewire::actingAs($customer)
+            ->test(ManageAccount::class)
+            ->set('name', '  Pelanggan Nama Saja  ')
+            ->call('updateProfile')
+            ->assertHasNoErrors();
+
+        $this->assertSame('Pelanggan Nama Saja', $customer->fresh()->name);
+
+        // Ubah email tanpa kata sandi saat ini wajib ditolak
         Livewire::actingAs($customer)
             ->test(ManageAccount::class)
             ->set('name', '  Pelanggan Baru  ')
             ->set('email', '  BARU@Example.COM ')
+            ->call('updateProfile')
+            ->assertHasErrors(['profile_current_password']);
+
+        $this->assertSame('lama@example.com', $customer->fresh()->email);
+
+        // Ubah email dengan kata sandi saat ini yang valid berhasil
+        Livewire::actingAs($customer)
+            ->test(ManageAccount::class)
+            ->set('name', '  Pelanggan Baru  ')
+            ->set('email', '  BARU@Example.COM ')
+            ->set('profile_current_password', 'rahasia123')
             ->call('updateProfile')
             ->assertHasNoErrors()
             ->assertSee('berhasil diperbarui');
@@ -221,5 +250,101 @@ class SecurityAndAccountTest extends TestCase
             ->set('password_confirmation', 'sandiBaru999')
             ->call('updatePassword')
             ->assertSee('Terlalu banyak percobaan ubah sandi');
+    }
+
+    public function test_password_change_and_reset_revoke_other_database_sessions(): void
+    {
+        config()->set('session.driver', 'database');
+
+        $user = User::factory()->create([
+            'email' => 'sesi@example.com',
+            'password' => Hash::make('sandiAwal123'),
+            'role' => 'customer',
+        ]);
+
+        DB::table('sessions')->insert([
+            'id' => 'other-device-session-1',
+            'user_id' => $user->id,
+            'ip_address' => '10.0.0.5',
+            'user_agent' => 'OtherDevice/1.0',
+            'payload' => 'payload',
+            'last_activity' => time(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(ManageAccount::class)
+            ->set('current_password', 'sandiAwal123')
+            ->set('password', 'sandiBaru456')
+            ->set('password_confirmation', 'sandiBaru456')
+            ->call('updatePassword')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'other-device-session-1']);
+
+        DB::table('sessions')->insert([
+            'id' => 'other-device-session-2',
+            'user_id' => $user->id,
+            'ip_address' => '10.0.0.6',
+            'user_agent' => 'OtherDevice/2.0',
+            'payload' => 'payload',
+            'last_activity' => time(),
+        ]);
+
+        $token = Password::broker()->createToken($user);
+
+        Livewire::test(ResetPassword::class, ['token' => $token])
+            ->set('email', 'sesi@example.com')
+            ->set('password', 'sandiReset789')
+            ->set('password_confirmation', 'sandiReset789')
+            ->call('resetPassword')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseMissing('sessions', ['id' => 'other-device-session-2']);
+    }
+
+    public function test_register_rate_limiter_triggers_on_repeated_failed_validations_and_forgot_password_hides_throttle(): void
+    {
+        Notification::fake();
+
+        $existing = User::factory()->create([
+            'email' => 'sudah-ada@example.com',
+        ]);
+
+        RateLimiter::clear('register|127.0.0.1');
+
+        // 5 percobaan gagal validasi (email duplikat) wajib tetap menghitung rate limiter
+        for ($i = 0; $i < 5; $i++) {
+            Livewire::test(Register::class)
+                ->set('name', 'Pendaftar Uji')
+                ->set('email', $existing->email)
+                ->set('password', 'password123')
+                ->set('password_confirmation', 'password123')
+                ->call('register')
+                ->assertHasErrors(['email']);
+        }
+
+        Livewire::test(Register::class)
+            ->set('name', 'Pendaftar Baru')
+            ->set('email', 'pendaftar-baru@example.com')
+            ->set('password', 'password123')
+            ->set('password_confirmation', 'password123')
+            ->call('register')
+            ->assertSee('Terlalu banyak pendaftaran dari perangkat ini');
+
+        // ForgotPassword tidak boleh membocorkan RESET_THROTTLED yang membedakan akun terdaftar vs tidak terdaftar
+        RateLimiter::clear('forgot-password|127.0.0.1');
+
+        $first = Livewire::test(ForgotPassword::class)
+            ->set('email', $existing->email)
+            ->call('sendResetLink')
+            ->assertHasNoErrors();
+
+        $second = Livewire::test(ForgotPassword::class)
+            ->set('email', $existing->email)
+            ->call('sendResetLink')
+            ->assertHasNoErrors();
+
+        $this->assertNotEmpty($first->get('statusMessage'));
+        $this->assertSame($first->get('statusMessage'), $second->get('statusMessage'));
     }
 }

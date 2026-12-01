@@ -26,6 +26,12 @@
         </div>
     </div>
 
+    @if (session()->has('calculator_notice'))
+        <div role="status" class="mb-5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 px-4 py-3 text-xs font-semibold">
+            {{ session('calculator_notice') }}
+        </div>
+    @endif
+
     <!-- Grid Utama: Form Input Ringkas (Kiri) + Panel Struk Live Sticky 1-Layar (Kanan) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
 

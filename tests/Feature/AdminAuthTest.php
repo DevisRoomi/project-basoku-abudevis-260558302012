@@ -7,6 +7,7 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Models\Order;
 use App\Models\User;
+use Carbon\Carbon;
 use Database\Seeders\AdminUserSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -94,8 +95,8 @@ class AdminAuthTest extends TestCase
 
         $response = $this->actingAs($customer)->get('/admin/dashboard');
 
-        // Customer should be redirected back away from admin dashboard
-        $response->assertRedirect('/masuk');
+        // Authenticated non-admin customer must receive 403 Forbidden (not login redirect loop)
+        $response->assertForbidden();
     }
 
     public function test_authenticated_admin_can_view_dashboard(): void
@@ -202,5 +203,55 @@ class AdminAuthTest extends TestCase
             ->assertSee('Distribusi Status')
             ->assertViewHas('topPreference', fn (array $top) => ($top['label'] ?? null) === 'Kustom' && ($top['count'] ?? 0) === 2)
             ->assertViewHas('cancelledCount', 1);
+    }
+
+    public function test_admin_dashboard_six_month_trend_handles_end_of_month_without_skipping_february(): void
+    {
+        $admin = User::where('email', 'admin@basoku.com')->firstOrFail();
+
+        Carbon::setTestNow(Carbon::create(2026, 3, 31, 10, 0, 0, 'Asia/Jakarta'));
+
+        try {
+            $febOrder = Order::create([
+                'customer_name' => 'Pembeli Februari',
+                'pickup_at' => now()->subMonth()->startOfMonth()->addDays(10),
+                'start_type' => 'start_from_zero',
+                'meat_weight' => 1000,
+                'preference' => 'seimbang',
+                'grinding_fee' => 15000,
+                'total_price' => 125000,
+                'status' => 'completed',
+            ]);
+            $febOrder->forceFill(['created_at' => Carbon::create(2026, 2, 15, 9, 0, 0, 'Asia/Jakarta')])->saveQuietly();
+
+            $marOrder = Order::create([
+                'customer_name' => 'Pembeli Maret',
+                'pickup_at' => now()->addDay(),
+                'start_type' => 'start_from_zero',
+                'meat_weight' => 1000,
+                'preference' => 'seimbang',
+                'grinding_fee' => 15000,
+                'total_price' => 200000,
+                'status' => 'processing',
+            ]);
+            $marOrder->forceFill(['created_at' => Carbon::create(2026, 3, 10, 9, 0, 0, 'Asia/Jakarta')])->saveQuietly();
+
+            Livewire::actingAs($admin)
+                ->test(Dashboard::class)
+                ->assertViewHas('monthlyTrend', function (array $trend): bool {
+                    $labels = array_column($trend, 'label');
+
+                    return count($trend) === 6
+                        && count(array_unique($labels)) === 6
+                        && ($labels[4] ?? null) === 'Feb 26'
+                        && ($labels[5] ?? null) === 'Mar 26'
+                        && (float) ($trend[4]['revenue'] ?? 0) === 125000.0
+                        && (int) ($trend[4]['orders'] ?? 0) === 1
+                        && (float) ($trend[5]['revenue'] ?? 0) === 200000.0
+                        && (int) ($trend[5]['orders'] ?? 0) === 1;
+                });
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 }

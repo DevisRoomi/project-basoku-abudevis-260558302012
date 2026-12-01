@@ -43,7 +43,7 @@ class ManageOrdersTest extends TestCase
         ]);
 
         $response = $this->actingAs($customer)->get('/admin/pesanan');
-        $response->assertRedirect('/masuk');
+        $response->assertForbidden();
     }
 
     public function test_admin_can_view_orders_table(): void
@@ -109,7 +109,7 @@ class ManageOrdersTest extends TestCase
             ->assertSee('1000 gram')
             ->call('closeModal')
             ->assertSet('showDetailModal', false)
-            ->assertSet('selectedOrder', null);
+            ->assertSet('selectedOrderId', null);
     }
 
     public function test_admin_can_update_order_status(): void
@@ -256,7 +256,7 @@ class ManageOrdersTest extends TestCase
         $this->assertNotNull($waUrl);
         $this->assertStringStartsWith('https://wa.me/6281234567890?text=', $waUrl);
         $this->assertStringContainsString('SELESAI', urldecode($waUrl));
-        $this->assertStringContainsString('#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT), urldecode($waUrl));
+        $this->assertStringContainsString($order->orderCode(), urldecode($waUrl));
     }
 
     public function test_admin_orders_table_paginates_large_order_lists(): void
@@ -504,5 +504,40 @@ class ManageOrdersTest extends TestCase
         $this->assertSame('processing', $adminPending->status);
         $this->assertNull($adminPending->cancelled_by);
         $this->assertNull($adminPending->cancelled_at);
+    }
+
+    public function test_duplicate_cancel_preserves_original_cancelled_at_and_csv_uses_tracking_code(): void
+    {
+        $originalCancelledAt = now()->subHours(2)->startOfSecond();
+
+        $order = Order::create([
+            'customer_name' => 'Uji Idempotensi Batal',
+            'customer_phone' => '081234567895',
+            'pickup_at' => now()->addDay(),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 500,
+            'preference' => 'seimbang',
+            'grinding_fee' => 7500,
+            'total_price' => 88000,
+            'status' => 'cancelled',
+            'cancelled_by' => 'admin',
+            'cancelled_at' => $originalCancelledAt,
+        ]);
+
+        $component = Livewire::actingAs($this->admin)
+            ->test(ManageOrders::class)
+            ->call('updateStatus', $order->id, 'cancelled');
+
+        $this->assertSame(
+            $originalCancelledAt->toDateTimeString(),
+            $order->fresh()->cancelled_at?->toDateTimeString()
+        );
+
+        $response = $component->instance()->exportCsv();
+        ob_start();
+        $response->sendContent();
+        $csvContent = ob_get_clean();
+
+        $this->assertStringContainsString($order->orderCode(), $csvContent);
     }
 }

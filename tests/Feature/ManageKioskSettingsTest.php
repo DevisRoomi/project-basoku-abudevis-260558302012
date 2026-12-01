@@ -30,7 +30,7 @@ class ManageKioskSettingsTest extends TestCase
         $this->get('/admin/pengaturan-kios')->assertRedirect('/masuk');
 
         $customer = User::factory()->create(['role' => 'customer']);
-        $this->actingAs($customer)->get('/admin/pengaturan-kios')->assertRedirect('/masuk');
+        $this->actingAs($customer)->get('/admin/pengaturan-kios')->assertForbidden();
     }
 
     public function test_admin_can_update_kiosk_settings_and_calculator_immediately_reflects_new_grinding_fee_and_wa(): void

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\TrackOrder;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -46,7 +47,7 @@ class TrackOrderTest extends TestCase
             'subtotal' => 140000,
         ]);
 
-        $orderCode = '#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT);
+        $orderCode = $order->orderCode();
 
         // Mendukung format internasional 628... meski disimpan sebagai 08...
         Livewire::test(TrackOrder::class)
@@ -75,7 +76,7 @@ class TrackOrderTest extends TestCase
         ]);
 
         Livewire::test(TrackOrder::class)
-            ->set('orderCode', '#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT))
+            ->set('orderCode', $order->orderCode())
             ->set('phoneNumber', '089999999999')
             ->call('searchOrder')
             ->assertSet('trackedOrderId', null)
@@ -135,7 +136,7 @@ class TrackOrderTest extends TestCase
         ]);
 
         Livewire::test(TrackOrder::class)
-            ->set('orderCode', '#BSK-'.str_pad((string) $order->id, 5, '0', STR_PAD_LEFT))
+            ->set('orderCode', $order->orderCode())
             ->set('phoneNumber', '081234567899')
             ->call('searchOrder')
             ->assertSee('Daging Sapi (Bawa Sendiri)')
@@ -169,7 +170,7 @@ class TrackOrderTest extends TestCase
         ]);
 
         Livewire::test(TrackOrder::class)
-            ->set('orderCode', '#BSK-'.str_pad((string) $pendingOrder->id, 5, '0', STR_PAD_LEFT))
+            ->set('orderCode', $pendingOrder->orderCode())
             ->set('phoneNumber', '081234567801')
             ->call('searchOrder')
             ->assertSee('Batalkan Pesanan')
@@ -182,7 +183,7 @@ class TrackOrderTest extends TestCase
         $this->assertNotNull($pendingOrder->fresh()->cancelled_at);
 
         Livewire::test(TrackOrder::class)
-            ->set('orderCode', '#BSK-'.str_pad((string) $processingOrder->id, 5, '0', STR_PAD_LEFT))
+            ->set('orderCode', $processingOrder->orderCode())
             ->set('phoneNumber', '081234567802')
             ->call('searchOrder')
             ->assertDontSee('Batalkan Pesanan')
@@ -190,5 +191,103 @@ class TrackOrderTest extends TestCase
             ->assertSee('tidak dapat dibatalkan secara mandiri');
 
         $this->assertSame('processing', $processingOrder->fresh()->status);
+    }
+
+    public function test_sequential_id_lookup_is_blocked_for_tokenized_orders_but_preserved_for_legacy_orders(): void
+    {
+        $modernOrder = Order::create([
+            'customer_name' => 'Pelanggan Token Modern',
+            'customer_phone' => '081234567811',
+            'pickup_at' => now()->addDay()->setTime(8, 0),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 500,
+            'preference' => 'seimbang',
+            'grinding_fee' => 7500,
+            'total_price' => 88000,
+            'status' => 'pending',
+        ]);
+
+        $sequentialModernCode = '#BSK-'.str_pad((string) $modernOrder->id, 5, '0', STR_PAD_LEFT);
+
+        // Pesanan modern bertoken wajib menolak pencarian berdasarkan nomor ID sekuensial
+        Livewire::test(TrackOrder::class)
+            ->set('orderCode', $sequentialModernCode)
+            ->set('phoneNumber', '081234567811')
+            ->call('searchOrder')
+            ->assertSet('trackedOrderId', null)
+            ->assertDontSee('Pelanggan Token Modern');
+
+        // Pesanan lama tanpa tracking_code tetap dapat dilacak lewat kode #BSK-0000X
+        $legacyOrder = Order::create([
+            'customer_name' => 'Pelanggan Legacy Lama',
+            'customer_phone' => '081234567812',
+            'pickup_at' => now()->addDay()->setTime(8, 0),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 500,
+            'preference' => 'seimbang',
+            'grinding_fee' => 7500,
+            'total_price' => 88000,
+            'status' => 'pending',
+        ]);
+        $legacyOrder->forceFill(['tracking_code' => null])->saveQuietly();
+
+        Livewire::test(TrackOrder::class)
+            ->set('orderCode', '#BSK-'.str_pad((string) $legacyOrder->id, 5, '0', STR_PAD_LEFT))
+            ->set('phoneNumber', '081234567812')
+            ->call('searchOrder')
+            ->assertSet('trackedOrderId', $legacyOrder->id)
+            ->assertSee('Pelanggan Legacy Lama');
+    }
+
+    public function test_guest_cannot_cancel_member_order_and_terminal_order_disables_polling(): void
+    {
+        $member = User::factory()->create(['role' => 'customer']);
+
+        $memberOrder = Order::create([
+            'user_id' => $member->id,
+            'customer_name' => 'Anggota Terdaftar',
+            'customer_phone' => '081234567822',
+            'pickup_at' => now()->addDay()->setTime(8, 0),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 500,
+            'preference' => 'seimbang',
+            'grinding_fee' => 7500,
+            'total_price' => 88000,
+            'status' => 'pending',
+        ]);
+
+        $activeView = Livewire::test(TrackOrder::class)
+            ->set('orderCode', $memberOrder->orderCode())
+            ->set('phoneNumber', '081234567822')
+            ->call('searchOrder')
+            ->assertSet('trackedOrderId', $memberOrder->id)
+            ->assertDontSee('Batalkan Pesanan');
+
+        $this->assertStringContainsString('wire:poll.15s', $activeView->html());
+
+        $activeView->call('cancelTrackedOrder')
+            ->assertSee('terhubung dengan akun pelanggan BASOKU');
+
+        $this->assertSame('pending', $memberOrder->fresh()->status);
+
+        $completedOrder = Order::create([
+            'customer_name' => 'Tamu Sudah Selesai',
+            'customer_phone' => '081234567823',
+            'pickup_at' => now()->addDay()->setTime(8, 0),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 500,
+            'preference' => 'seimbang',
+            'grinding_fee' => 7500,
+            'total_price' => 88000,
+            'status' => 'completed',
+        ]);
+
+        $completedView = Livewire::test(TrackOrder::class)
+            ->set('orderCode', $completedOrder->orderCode())
+            ->set('phoneNumber', '081234567823')
+            ->call('searchOrder')
+            ->assertSet('trackedOrderId', $completedOrder->id);
+
+        $this->assertStringNotContainsString('wire:poll.15s', $completedView->html());
     }
 }

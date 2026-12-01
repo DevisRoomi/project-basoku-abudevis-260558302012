@@ -193,7 +193,9 @@
                                                 type="button"
                                                 wire:click="deleteMaterial({{ $material->id }})"
                                                 wire:confirm="Yakin ingin menghapus bahan '{{ $material->name }}' secara permanen dari katalog?"
-                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-700 hover:text-white text-rose-700 font-semibold text-xs border border-rose-200 transition-colors cursor-pointer"
+                                                wire:loading.attr="disabled"
+                                                wire:target="deleteMaterial({{ $material->id }})"
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-700 hover:text-white text-rose-700 font-semibold text-xs border border-rose-200 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                                 aria-label="Hapus bahan {{ $material->name }}"
                                             >
                                                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">

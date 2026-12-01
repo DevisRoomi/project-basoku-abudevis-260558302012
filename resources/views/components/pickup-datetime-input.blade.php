@@ -5,8 +5,12 @@
 ])
 
 @php
+    $openHour = max(0, min(23, (int) config('services.kiosk.open_hour', 4)));
+    $closeHour = max($openHour, min(23, (int) config('services.kiosk.close_hour', 12)));
+    $defaultHour = min($closeHour, max($openHour, min(max($openHour, $closeHour - 1), 8)));
+
     $initialDate = '';
-    $initialHour = '07';
+    $initialHour = str_pad((string) $defaultHour, 2, '0', STR_PAD_LEFT);
     $initialMinute = '00';
 
     if (is_string($value) && str_contains($value, 'T')) {
@@ -14,10 +18,15 @@
         $initialDate = $d;
         $tParts = explode(':', $t);
         if (isset($tParts[0]) && is_numeric($tParts[0])) {
-            $initialHour = str_pad((string) ((int) $tParts[0]), 2, '0', STR_PAD_LEFT);
+            $parsedH = max($openHour, min($closeHour, (int) $tParts[0]));
+            $initialHour = str_pad((string) $parsedH, 2, '0', STR_PAD_LEFT);
         }
         if (isset($tParts[1]) && is_numeric($tParts[1])) {
-            $initialMinute = str_pad((string) ((int) $tParts[1]), 2, '0', STR_PAD_LEFT);
+            $parsedM = max(0, min(59, (int) $tParts[1]));
+            if ((int) $initialHour === $closeHour) {
+                $parsedM = 0;
+            }
+            $initialMinute = str_pad((string) $parsedM, 2, '0', STR_PAD_LEFT);
         }
     }
 
@@ -26,21 +35,40 @@
 
 <div
     x-data="{
+        openHour: @js($openHour),
+        closeHour: @js($closeHour),
         datePart: @js($initialDate),
         hourPart: @js($initialHour),
         minutePart: @js($initialMinute),
+        clampTime() {
+            const h = Math.max(this.openHour, Math.min(this.closeHour, Number(this.hourPart) || this.openHour));
+            this.hourPart = String(h).padStart(2, '0');
+            if (h === this.closeHour) {
+                this.minutePart = '00';
+            }
+        },
         parseFromWire(val) {
-            if (typeof val !== 'string' || !val.includes('T')) { return; }
+            if (typeof val !== 'string' || !val.includes('T')) {
+                if (val === '' || val === null || val === undefined) {
+                    this.datePart = '';
+                }
+                return;
+            }
             const [d, t] = val.split('T');
             if (d) { this.datePart = d; }
             if (t) {
                 const parts = t.split(':');
                 if (parts[0] !== undefined) { this.hourPart = String(parts[0]).padStart(2, '0'); }
                 if (parts[1] !== undefined) { this.minutePart = String(parts[1]).padStart(2, '0'); }
+                this.clampTime();
             }
         },
         sync() {
-            if (!this.datePart) { return; }
+            if (!this.datePart) {
+                $wire.set(@js($model), '', false);
+                return;
+            }
+            this.clampTime();
             $wire.set(@js($model), `${this.datePart}T${this.hourPart}:${this.minutePart}`, false);
         }
     }"
@@ -63,17 +91,17 @@
         >
     </div>
 
-    <!-- Jam & Menit Format 24 Jam (00.00 - 23.59 WIB) -->
+    <!-- Jam & Menit Sesuai Jam Operasional Kios (WIB) -->
     <div class="sm:col-span-6 flex items-center gap-1.5">
         <div class="flex-1 relative">
-            <label for="{{ $id }}-hour" class="sr-only">Jam pengambilan (00 sampai 23 WIB)</label>
+            <label for="{{ $id }}-hour" class="sr-only">Jam pengambilan ({{ sprintf('%02d', $openHour) }} sampai {{ sprintf('%02d', $closeHour) }} WIB)</label>
             <select
                 id="{{ $id }}-hour"
                 x-model="hourPart"
                 @change="sync()"
                 class="w-full rounded-2xl border-2 border-[#26221E]/15 bg-white pl-3 pr-7 py-2.5 text-sm font-mono font-bold text-[#26221E] focus:outline-none focus:border-[#2D4235] focus:ring-2 focus:ring-[#2D4235]/15 appearance-none cursor-pointer transition-all duration-200"
             >
-                @for ($h = 0; $h <= 23; $h++)
+                @for ($h = $openHour; $h <= $closeHour; $h++)
                     @php $hh = str_pad((string) $h, 2, '0', STR_PAD_LEFT); @endphp
                     <option value="{{ $hh }}" @selected($initialHour === $hh)>{{ $hh }}</option>
                 @endfor
@@ -95,7 +123,7 @@
             >
                 @for ($m = 0; $m <= 59; $m++)
                     @php $mm = str_pad((string) $m, 2, '0', STR_PAD_LEFT); @endphp
-                    <option value="{{ $mm }}" @selected($initialMinute === $mm)>{{ $mm }}</option>
+                    <option value="{{ $mm }}" @if ($m > 0) :disabled="Number(hourPart) === closeHour" @endif @selected($initialMinute === $mm)>{{ $mm }}</option>
                 @endfor
             </select>
             <svg class="w-3.5 h-3.5 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5A534A]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">

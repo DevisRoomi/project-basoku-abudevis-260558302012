@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Order;
 use App\Support\CheckoutHelper;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -38,7 +39,7 @@ class TrackOrder extends Component
     }
 
     /**
-     * Cari pesanan tamu secara aman dengan mewajibkan kecocokan Nomor Pesanan DAN Nomor WhatsApp.
+     * Cari pesanan secara aman dengan mewajibkan kecocokan Kode Pesanan (tracking_code acak / fallback legacy) DAN Nomor WhatsApp.
      */
     public function searchOrder(): void
     {
@@ -46,29 +47,31 @@ class TrackOrder extends Component
         $this->actionNotice = null;
 
         $throttleKey = 'track-order|'.request()->ip();
-        if (RateLimiter::tooManyAttempts($throttleKey, 15)) {
+        if (RateLimiter::tooManyAttempts($throttleKey, 8)) {
             $seconds = RateLimiter::availableIn($throttleKey);
             $this->lookupError = "Terlalu banyak percobaan pencarian. Harap tunggu {$seconds} detik.";
 
             return;
         }
 
+        RateLimiter::hit($throttleKey, 60);
+
+        $this->orderCode = trim($this->orderCode);
+        $this->phoneNumber = trim($this->phoneNumber);
+
         $this->validate([
             'orderCode' => ['required', 'string', 'max:30'],
             'phoneNumber' => ['required', 'string', 'min:8', 'max:20'],
         ], [
-            'orderCode.required' => 'Masukkan nomor pesanan (contoh: #BSK-00001).',
+            'orderCode.required' => 'Masukkan nomor pesanan (contoh: #BSK-7K9M2P).',
             'phoneNumber.required' => 'Masukkan nomor WhatsApp yang digunakan saat memesan.',
             'phoneNumber.min' => 'Nomor WhatsApp minimal 8 digit.',
         ]);
 
-        RateLimiter::hit($throttleKey, 60);
-
-        $digitsOnlyId = preg_replace('/[^0-9]/', '', $this->orderCode);
-        $orderId = (int) ltrim((string) $digitsOnlyId, '0');
+        $normalizedCode = strtoupper(ltrim(preg_replace('/\s+/', '', $this->orderCode) ?? '', '#'));
         $normalizedInputPhone = $this->normalizePhone($this->phoneNumber);
 
-        if ($orderId <= 0 || $normalizedInputPhone === '') {
+        if ($normalizedCode === '' || $normalizedInputPhone === '') {
             $this->trackedOrderId = null;
             $this->verifiedPhone = null;
             $this->lookupError = 'Pesanan tidak ditemukan. Pastikan nomor pesanan (#BSK-...) dan nomor WhatsApp sesuai.';
@@ -76,7 +79,19 @@ class TrackOrder extends Component
             return;
         }
 
-        $order = Order::with('orderItems')->find($orderId);
+        // 1. Utamakan pencarian menggunakan tracking_code acak non-berurutan
+        $candidateCode = str_starts_with($normalizedCode, 'BSK-') ? $normalizedCode : 'BSK-'.$normalizedCode;
+        $order = Order::with('orderItems')
+            ->where('tracking_code', $candidateCode)
+            ->first();
+
+        // 2. Fallback khusus data legacy lama yang belum memiliki tracking_code (mencegah enumerasi ID pada pesanan baru)
+        if (! $order && preg_match('/^(?:BSK-)?0*([1-9][0-9]*)$/', $normalizedCode, $matches) === 1) {
+            $legacyId = (int) $matches[1];
+            $order = Order::with('orderItems')
+                ->whereNull('tracking_code')
+                ->find($legacyId);
+        }
 
         if (! $order || $this->normalizePhone((string) $order->customer_phone) !== $normalizedInputPhone) {
             $this->trackedOrderId = null;
@@ -102,7 +117,8 @@ class TrackOrder extends Component
     }
 
     /**
-     * Izinkan tamu membatalkan pesanan terverifikasi secara mandiri khusus saat status masih 'pending'.
+     * Izinkan tamu membatalkan pesanan tamu (user_id === null) secara atomik dengan lockForUpdate selama status masih 'pending'.
+     * Pesanan milik akun terdaftar wajib dibatalkan dari menu Pesanan Saya setelah login.
      */
     public function cancelTrackedOrder(): void
     {
@@ -113,27 +129,56 @@ class TrackOrder extends Component
             return;
         }
 
-        $order = Order::find($this->trackedOrderId);
-        if (! $order || $this->normalizePhone((string) $order->customer_phone) !== $this->verifiedPhone) {
+        $trackedId = $this->trackedOrderId;
+        $verifiedPhone = $this->verifiedPhone;
+
+        $result = DB::transaction(function () use ($trackedId, $verifiedPhone): array {
+            $order = Order::query()->whereKey($trackedId)->lockForUpdate()->first();
+
+            if (! $order || $this->normalizePhone((string) $order->customer_phone) !== $verifiedPhone) {
+                return ['status' => 'not_found'];
+            }
+
+            if ($order->user_id !== null) {
+                return ['status' => 'member_order'];
+            }
+
+            if (Order::normalizeStatus((string) $order->status) !== 'pending') {
+                return ['status' => 'not_pending'];
+            }
+
+            $order->update([
+                'status' => 'cancelled',
+                'cancelled_by' => 'customer',
+                'cancelled_at' => now(),
+            ]);
+
+            return [
+                'status' => 'cancelled',
+                'code' => $order->orderCode(),
+            ];
+        });
+
+        if ($result['status'] === 'not_found') {
             $this->trackedOrderId = null;
             $this->verifiedPhone = null;
 
             return;
         }
 
-        if (Order::normalizeStatus((string) $order->status) !== 'pending') {
+        if ($result['status'] === 'member_order') {
+            $this->lookupError = 'Pesanan ini terhubung dengan akun pelanggan BASOKU. Silakan masuk terlebih dahulu dan kelola pembatalan di halaman Pesanan Saya.';
+
+            return;
+        }
+
+        if ($result['status'] === 'not_pending') {
             $this->lookupError = 'Pesanan yang sudah diproses, selesai, atau dibatalkan tidak dapat dibatalkan secara mandiri.';
 
             return;
         }
 
-        $order->update([
-            'status' => 'cancelled',
-            'cancelled_by' => 'customer',
-            'cancelled_at' => now(),
-        ]);
-        $code = CheckoutHelper::formatOrderCode($order->id);
-        $this->actionNotice = "Pesanan {$code} berhasil dibatalkan.";
+        $this->actionNotice = "Pesanan {$result['code']} berhasil dibatalkan.";
     }
 
     protected function normalizePhone(string $phone): string
@@ -156,6 +201,7 @@ class TrackOrder extends Component
 
         return view('livewire.track-order', [
             'order' => $order,
+            'shouldPoll' => $order !== null && $order->isActiveStatus(),
         ]);
     }
 }
