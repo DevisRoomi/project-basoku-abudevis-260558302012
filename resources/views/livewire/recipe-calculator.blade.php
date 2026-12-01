@@ -1,4 +1,4 @@
-<div class="w-full">
+<div class="w-full min-w-0 overflow-x-clip">
 
     <!-- Compact Editorial Header Card -->
     <div class="rounded-2xl sm:rounded-3xl bg-[#FAF7F2] text-[#26221E] px-5 py-4 sm:px-7 sm:py-5 mb-6 border border-[#26221E]/10 relative overflow-hidden">
@@ -38,12 +38,12 @@
         <!-- ═══════════════════════════════════════════ -->
         <!-- KOLOM KIRI: FORMULIR INPUT RINGKAS (7 Kolom)-->
         <!-- ═══════════════════════════════════════════ -->
-        <div class="lg:col-span-7 space-y-5">
+        <div class="lg:col-span-7 min-w-0 space-y-5">
 
             <!-- ──────────────────────────────────── -->
             <!-- 1. Mulai dari Mana?                  -->
             <!-- ──────────────────────────────────── -->
-            <fieldset>
+            <fieldset class="min-w-0 w-full">
                 <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">1</span>
                     Mulai dari Mana?
@@ -116,7 +116,7 @@
                     <button
                         type="button"
                         wire:click="$set('calculationMode', 'weight')"
-                        class="flex-1 py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 focus:outline-none {{ $calculationMode === 'weight' ? 'bg-[#2D4235] text-white shadow-sm' : 'text-[#26221E]/70 hover:text-[#26221E] hover:bg-black/5' }}"
+                        class="flex-1 py-2.5 px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 sm:gap-2 focus:outline-none {{ $calculationMode === 'weight' ? 'bg-[#2D4235] text-white shadow-sm' : 'text-[#26221E]/70 hover:text-[#26221E] hover:bg-black/5' }}"
                     >
                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0012 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-16.5-.52c-1.01.143-2.01.317-3 .52m16.5 0a48.72 48.72 0 01-16.5 0" />
@@ -126,7 +126,7 @@
                     <button
                         type="button"
                         wire:click="$set('calculationMode', 'budget')"
-                        class="flex-1 py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 focus:outline-none {{ $calculationMode === 'budget' ? 'bg-[#2D4235] text-white shadow-sm' : 'text-[#26221E]/70 hover:text-[#26221E] hover:bg-black/5' }}"
+                        class="flex-1 py-2.5 px-2.5 sm:px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 sm:gap-2 focus:outline-none {{ $calculationMode === 'budget' ? 'bg-[#2D4235] text-white shadow-sm' : 'text-[#26221E]/70 hover:text-[#26221E] hover:bg-black/5' }}"
                     >
                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6H2.25m0 0v1.5m0-1.5h1.5m0 0h16.5m-16.5 0a.75.75 0 01-.75-.75V3m0 3h1.5m16.5 0a.75.75 0 00.75-.75V3m0 3v1.5m0-1.5h-1.5m0 0H3.75" />
@@ -140,7 +140,7 @@
             <!-- ──────────────────────────────────── -->
             <!-- 2. Pilih Daging (Compact Horizontal) -->
             <!-- ──────────────────────────────────── -->
-            <fieldset>
+            <fieldset class="min-w-0 w-full">
                 <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">2</span>
                     {{ $startType === 'own_meat' ? 'Jenis Daging yang Anda Bawa' : 'Pilih Daging' }}
@@ -200,7 +200,7 @@
             <!-- 3. Atur Berat / Anggaran             -->
             <!-- ──────────────────────────────────── -->
             @if ($calculationMode === 'weight' || $startType === 'own_meat')
-                <fieldset wire:key="step-3-weight">
+                <fieldset wire:key="step-3-weight" class="min-w-0 w-full">
                     <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">3</span>
                         {{ $startType === 'own_meat' ? 'Berat Daging yang Anda Bawa (Gram)' : 'Berat Daging (Gram)' }}
@@ -378,7 +378,7 @@
                     </div>
                 </fieldset>
             @else
-                <fieldset wire:key="step-3-budget">
+                <fieldset wire:key="step-3-budget" class="min-w-0 w-full">
                     <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">3</span>
                         Batas Anggaran Belanja (Rp)
@@ -418,7 +418,7 @@
             <!-- ──────────────────────────────────── -->
             <!-- 4. Varian Tepung Pilihan (Racikan)   -->
             <!-- ──────────────────────────────────── -->
-            <fieldset>
+            <fieldset class="min-w-0 w-full">
                 <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">4</span>
                     Pilihan Jenis Tepung
@@ -481,7 +481,7 @@
                     'ekonomis' => ['label' => 'Ekonomis', 'dot' => 'bg-[#2D4235]', 'pill' => 'bg-[#2D4235]/10 text-[#2D4235] border-[#2D4235]/20'],
                 ];
             @endphp
-            <fieldset>
+            <fieldset class="min-w-0 w-full">
                 <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">5</span>
                     Karakter Rasa &amp; Komposisi
@@ -651,7 +651,7 @@
             <!-- ──────────────────────────────────── -->
             <!-- 6. Jasa Selepan (Penggilingan Pasar) -->
             <!-- ──────────────────────────────────── -->
-            <fieldset>
+            <fieldset class="min-w-0 w-full">
                 <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">6</span>
                     Jasa Selepan (Penggilingan Pasar)
@@ -936,7 +936,7 @@
         <!-- ═════════════════════════════════════════════════════════ -->
         <!-- KOLOM KANAN: PANEL STRUK LIVE VIEWPORT-FITTED (5 Kolom)   -->
         <!-- ═════════════════════════════════════════════════════════ -->
-        <div id="panel-struk-racikan" class="lg:col-span-5 lg:sticky lg:top-24 scroll-mt-28">
+        <div id="panel-struk-racikan" class="lg:col-span-5 min-w-0 lg:sticky lg:top-24 scroll-mt-28">
             <div class="rounded-3xl bg-[#2D4235] text-[#F4EFE6] p-5 shadow-xl border border-[#2D4235]/30 relative flex flex-col lg:max-h-[calc(100dvh-12rem)] overflow-hidden">
 
                 <!-- ZONA 1 (FIXED TOP): Header Struk + Status + 4 Parameter -->

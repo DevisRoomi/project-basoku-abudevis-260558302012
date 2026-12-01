@@ -110,13 +110,13 @@
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-[#161210]/10 bg-[#FAF6F0]/60 text-[11px] font-bold uppercase tracking-wider text-[#161210]/70">
-                            <th scope="col" class="py-3.5 px-3.5 xl:px-5">ID Pesanan</th>
-                            <th scope="col" class="py-3.5 px-3.5 xl:px-5">Waktu Ambil</th>
-                            <th scope="col" class="py-3.5 px-3.5 xl:px-5">Pemesan</th>
-                            <th scope="col" class="py-3.5 px-3.5 xl:px-5">Mode Racikan</th>
-                            <th scope="col" class="py-3.5 px-3.5 xl:px-5 text-right">Total</th>
-                            <th scope="col" class="py-3.5 px-3.5 xl:px-5 text-center">Status</th>
-                            <th scope="col" class="py-3.5 px-3.5 xl:px-5 text-right">Aksi</th>
+                            <th scope="col" class="py-3.5 px-2.5 2xl:px-4">ID Pesanan</th>
+                            <th scope="col" class="py-3.5 px-2.5 2xl:px-4">Waktu Ambil</th>
+                            <th scope="col" class="py-3.5 px-2.5 2xl:px-4">Pemesan</th>
+                            <th scope="col" class="py-3.5 px-2.5 2xl:px-4">Mode Racikan</th>
+                            <th scope="col" class="py-3.5 px-2.5 2xl:px-4 text-right">Total</th>
+                            <th scope="col" class="py-3.5 px-2.5 2xl:px-4 text-center">Status</th>
+                            <th scope="col" class="py-3.5 px-2.5 2xl:px-4 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#161210]/5 text-xs font-medium text-[#161210]">
@@ -130,7 +130,7 @@
                             @endphp
                             <tr wire:key="admin-order-{{ $order->id }}" class="hover:bg-[#FAF6F0]/40 transition-colors">
                                 <!-- Kolom 1: ID & Waktu Pemesanan -->
-                                <td class="py-3.5 px-3.5 xl:px-5 whitespace-nowrap">
+                                <td class="py-3.5 px-2.5 2xl:px-4 whitespace-nowrap">
                                     <span class="font-extrabold text-[#161210] font-mono text-xs">
                                         {{ $orderCode }}
                                     </span>
@@ -140,7 +140,7 @@
                                 </td>
 
                                 <!-- Kolom 2: Waktu Pengambilan -->
-                                <td class="py-3.5 px-3.5 xl:px-5">
+                                <td class="py-3.5 px-2.5 2xl:px-4">
                                     <div class="flex items-center gap-1.5 font-bold text-[#161210] whitespace-nowrap">
                                         <svg class="w-3.5 h-3.5 text-[#C83B2B] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -153,7 +153,7 @@
                                 </td>
 
                                 <!-- Kolom 3: Nama Pemesan & Kontak -->
-                                <td class="py-3.5 px-3.5 xl:px-5">
+                                <td class="py-3.5 px-2.5 2xl:px-4">
                                     <p class="font-bold text-sm text-[#161210]">
                                         {{ $order->customer_name }}
                                     </p>
@@ -177,7 +177,7 @@
                                 </td>
 
                                 <!-- Kolom 4: Mode Racikan -->
-                                <td class="py-3.5 px-3.5 xl:px-5 space-y-1">
+                                <td class="py-3.5 px-2.5 2xl:px-4 space-y-1">
                                     <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider {{ match($order->start_type) {
                                         'start_from_zero' => 'bg-[#C83B2B]/10 text-[#C83B2B] border border-[#C83B2B]/20',
                                         'ingredients_only' => 'bg-emerald-100 text-emerald-800 border border-emerald-200',
@@ -199,7 +199,7 @@
                                 </td>
 
                                 <!-- Kolom 5: Total Estimasi -->
-                                <td class="py-3.5 px-3.5 xl:px-5 text-right font-extrabold text-[#C83B2B] text-sm whitespace-nowrap">
+                                <td class="py-3.5 px-2.5 2xl:px-4 text-right font-extrabold text-[#C83B2B] text-sm whitespace-nowrap">
                                     {{ \Illuminate\Support\Number::currency($order->total_price, 'IDR', 'id', precision: 0) }}
                                     @if ((float) $order->grinding_fee > 0)
                                         <span class="block text-[10px] font-normal text-[#161210]/50">
@@ -209,7 +209,7 @@
                                 </td>
 
                                 <!-- Kolom 6: Status Pesanan (Terkunci permanen jika dibatalkan pembeli) -->
-                                <td class="py-3.5 px-3.5 xl:px-5 text-center">
+                                <td class="py-3.5 px-2.5 2xl:px-4 text-center">
                                     @if ($isCancelledByCustomer)
                                         <div class="inline-flex flex-col items-center gap-1" title="Pesanan dibatalkan langsung oleh pembeli — status terkunci permanen">
                                             <span class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-rose-50 text-rose-900 border border-rose-300 whitespace-nowrap">
@@ -268,7 +268,7 @@
                                 </td>
 
                                 <!-- Kolom 7: Aksi -->
-                                <td class="py-3.5 px-3.5 xl:px-5 text-right whitespace-nowrap">
+                                <td class="py-3.5 px-2.5 2xl:px-4 text-right whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1.5">
                                         @if ($waUrl)
                                             <a
