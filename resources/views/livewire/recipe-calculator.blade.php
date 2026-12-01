@@ -101,7 +101,7 @@
                             </div>
                             <div class="min-w-0">
                                 <span class="block text-[13px] font-bold text-[#26221E] leading-tight">Beli Bahan Saja</span>
-                                <span class="block text-[11px] text-[#5A534A] mt-0.5 leading-snug">Pilih bebas bumbu, telur, pelengkap, atau tepung tanpa daging.</span>
+                                <span class="block text-[11px] text-[#5A534A] mt-0.5 leading-snug">Pilih bebas daging, tepung, bumbu, telur, atau pelengkap tanpa jasa giling.</span>
                             </div>
                         </div>
                     </button>
@@ -691,7 +691,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                         <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider flex items-center gap-2">
                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">2</span>
-                            Pilih Bahan Kios Bebas (Tidak Wajib Tepung)
+                            Pilih Bahan Kios Bebas (Semua Kategori)
                         </legend>
                         @if ($selectedLooseQty > 0)
                             <div class="flex items-center gap-2">
@@ -710,12 +710,12 @@
                     </div>
 
                     <p class="text-xs text-[#5A534A] mb-3 leading-relaxed">
-                        Tekan tombol <strong class="text-[#26221E]">+</strong> pada bahan apa saja yang ingin Anda beli — bisa bumbu/pelengkap saja, telur, atau campur tepung sesuai kebutuhan.
+                        Tekan tombol <strong class="text-[#26221E]">+</strong> pada bahan apa saja yang ingin Anda beli — bisa daging per kg, tepung, bumbu, telur, atau pelengkap tanpa jasa giling.
                     </p>
 
                     <!-- Filter Kategori Cepat -->
                     <div class="flex flex-wrap items-center gap-1.5 mb-3">
-                        @foreach ([['all', 'Semua'], ['bumbu', 'Bumbu'], ['pelengkap', 'Telur & Pelengkap'], ['tepung', 'Tepung']] as [$catKey, $catLabel])
+                        @foreach ([['all', 'Semua'], ['daging', 'Daging'], ['tepung', 'Tepung'], ['bumbu', 'Bumbu'], ['pelengkap', 'Telur & Pelengkap']] as [$catKey, $catLabel])
                             <button
                                 type="button"
                                 @click="catFilter = '{{ $catKey }}'"
@@ -727,7 +727,7 @@
                         @endforeach
                     </div>
 
-                    <!-- Grid Bebas Pilih Semua Bahan Non-Daging -->
+                    <!-- Grid Bebas Pilih Semua Bahan Kios -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         @foreach ($this->availableExtraMaterials as $extraMat)
                             @php
@@ -735,7 +735,8 @@
                                 $pkgPrice = $extraMat->effectivePackagePrice();
                                 $pkgUnit = $extraMat->effectivePackageUnit();
                                 $pkgWeight = $extraMat->effectivePackageWeight();
-                                $matCatGroup = match ($extraMat->category) {
+                                $matCatGroup = match (strtolower((string) $extraMat->category)) {
+                                    'daging' => 'daging',
                                     'tepung' => 'tepung',
                                     'bumbu' => 'bumbu',
                                     default => 'pelengkap',
@@ -1054,7 +1055,7 @@
                         <div class="rounded-2xl bg-white/5 border border-dashed border-white/20 p-5 text-center space-y-1.5 my-2">
                             <p class="text-xs font-bold text-white">Belum Ada Bahan Dipilih</p>
                             <p class="text-[11px] text-[#D8E0D3]/85 leading-relaxed">
-                                Tekan tombol <strong class="text-white">+</strong> pada bahan kios di sebelah kiri (bumbu, telur, pelengkap, atau tepung). Tidak wajib membeli tepung.
+                                Tekan tombol <strong class="text-white">+</strong> pada bahan kios di sebelah kiri (daging, tepung, bumbu, telur, atau pelengkap). Tidak wajib membeli tepung.
                             </p>
                         </div>
                     @else

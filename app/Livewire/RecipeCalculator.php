@@ -435,10 +435,22 @@ class RecipeCalculator extends Component
 
     public function getAvailableExtraMaterialsProperty()
     {
+        $allowMeat = $this->startType === 'ingredients_only';
+        $categoryOrder = [
+            'daging' => 1,
+            'tepung' => 2,
+            'bumbu' => 3,
+        ];
+
         return Material::cachedAll()
             ->where('is_available', true)
-            ->filter(fn (Material $material) => strtolower((string) $material->category) !== 'daging')
-            ->sortBy(fn (Material $material) => strtolower((string) $material->category).'|'.strtolower((string) $material->name))
+            ->when(! $allowMeat, fn ($collection) => $collection->filter(fn (Material $material) => strtolower((string) $material->category) !== 'daging'))
+            ->sortBy(function (Material $material) use ($categoryOrder): string {
+                $cat = strtolower((string) $material->category);
+                $rank = $categoryOrder[$cat] ?? 4;
+
+                return sprintf('%02d|%s|%s', $rank, $cat, strtolower((string) $material->name));
+            })
             ->values();
     }
 
@@ -612,11 +624,12 @@ class RecipeCalculator extends Component
         $garlicMaterial = $findMaterial('bawang-putih-kupas', 'Bawang Putih');
         $saltMaterial = $findMaterial('garam-kasar', 'Garam');
 
-        // Bersihkan extraItems dari material tidak tersedia, sudah dihapus, atau kategori daging agar badge selalu akurat
+        // Bersihkan extraItems dari material tidak tersedia, sudah dihapus, atau kategori daging (khusus mode racikan agar tidak terhitung ganda)
+        $allowMeatExtras = $this->startType === 'ingredients_only';
         if (! empty($this->extraItems) && $hasCatalogRecords) {
             $validExtraIds = $allMaterials
                 ->where('is_available', true)
-                ->filter(fn (Material $m) => strtolower((string) $m->category) !== 'daging')
+                ->when(! $allowMeatExtras, fn ($collection) => $collection->filter(fn (Material $m) => strtolower((string) $m->category) !== 'daging'))
                 ->pluck('id')
                 ->all();
             $validLookup = array_flip($validExtraIds);
@@ -1048,7 +1061,8 @@ class RecipeCalculator extends Component
     }
 
     /**
-     * Tambahkan bahan pelengkap pilihan pengguna (hanya yang tersedia & bukan daging) ke breakdown kalkulator.
+     * Tambahkan bahan pilihan pengguna ke breakdown kalkulator.
+     * Kategori daging hanya diizinkan pada mode 'ingredients_only' agar tidak terhitung ganda pada mode racikan.
      *
      * @param  Collection<int, Material>|null  $materialsPool
      */
@@ -1059,9 +1073,19 @@ class RecipeCalculator extends Component
             return;
         }
 
+        $allowMeatExtras = $this->startType === 'ingredients_only';
         $extraMaterials = $materialsPool
-            ? $materialsPool->whereIn('id', $activeExtraIds)->where('is_available', true)->filter(fn (Material $m) => strtolower((string) $m->category) !== 'daging')->keyBy('id')
-            : Material::whereIn('id', $activeExtraIds)->where('is_available', true)->where('category', '!=', 'daging')->get()->keyBy('id');
+            ? $materialsPool
+                ->whereIn('id', $activeExtraIds)
+                ->where('is_available', true)
+                ->when(! $allowMeatExtras, fn ($collection) => $collection->filter(fn (Material $m) => strtolower((string) $m->category) !== 'daging'))
+                ->keyBy('id')
+            : Material::query()
+                ->whereIn('id', $activeExtraIds)
+                ->where('is_available', true)
+                ->when(! $allowMeatExtras, fn ($query) => $query->where('category', '!=', 'daging'))
+                ->get()
+                ->keyBy('id');
 
         foreach ($this->extraItems as $extraId => $qty) {
             $safeQty = min(100, max(0, (int) $qty));
@@ -1085,7 +1109,7 @@ class RecipeCalculator extends Component
                     'market_cost' => $cost,
                     'package_info' => "{$safeQty} {$pkgUnit} (@".number_format($pkgWeight).'g)',
                     'excess_grams' => 0,
-                    'note' => "Bahan Pelengkap: {$safeQty} {$pkgUnit}",
+                    'note' => $this->startType === 'ingredients_only' ? "Belanja Kios: {$safeQty} {$pkgUnit}" : "Bahan Pelengkap: {$safeQty} {$pkgUnit}",
                     'is_meat' => false,
                     'own_meat' => false,
                     'is_extra' => true,
@@ -1156,7 +1180,8 @@ class RecipeCalculator extends Component
             CheckoutHelper::validationMessages()
         );
 
-        // Verifikasi anti-partial-checkout: pastikan seluruh bahan pelengkap yang dipilih masih tersedia di DB
+        // Verifikasi anti-partial-checkout: pastikan seluruh bahan pilihan masih tersedia di DB
+        $allowMeatExtras = $this->startType === 'ingredients_only';
         $requestedExtraIds = array_values(array_map('intval', array_keys(array_filter($this->extraItems, fn ($q) => (int) $q > 0))));
         if ($requestedExtraIds !== []) {
             $matchedExtras = Material::query()->whereIn('id', $requestedExtraIds)->get()->keyBy('id');
@@ -1165,7 +1190,7 @@ class RecipeCalculator extends Component
                 $mat = $matchedExtras->get($extraId);
                 if (! $mat) {
                     $unavailableExtras[] = "Bahan #{$extraId}";
-                } elseif (! $mat->is_available || strtolower((string) $mat->category) === 'daging') {
+                } elseif (! $mat->is_available || (! $allowMeatExtras && strtolower((string) $mat->category) === 'daging')) {
                     $unavailableExtras[] = $mat->name;
                 }
             }

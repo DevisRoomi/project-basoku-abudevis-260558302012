@@ -912,4 +912,50 @@ class RecipeCalculatorTest extends TestCase
             ->assertSet('customFlourRatio', 100)
             ->assertSee('Kalkulator hanya mendukung 1 jenis daging utama');
     }
+
+    public function test_ingredients_only_mode_allows_buying_meat_per_kg_and_strips_it_when_switching_back_to_recipe_mode(): void
+    {
+        $chicken = Material::where('name', 'Daging Ayam')->firstOrFail();
+        $egg = Material::where('name', 'Telur Ayam')->firstOrFail();
+        $pickupDate = now()->addDay()->setTime(8, 0)->format('Y-m-d\TH:i');
+
+        $component = Livewire::test(RecipeCalculator::class)
+            ->set('startType', 'ingredients_only')
+            ->assertSee('Pilih Bahan Kios Bebas (Semua Kategori)')
+            ->call('incrementExtra', $chicken->id)
+            ->call('incrementExtra', $egg->id)
+            ->assertSet('totalMarketCost', 42500.0)
+            ->call('openCheckout')
+            ->assertSet('showCheckoutModal', true)
+            ->set('customerName', 'Ibu Daging Satuan')
+            ->set('customerPhone', '081234567890')
+            ->set('pickupTime', $pickupDate)
+            ->call('processCheckout')
+            ->assertHasNoErrors();
+
+        $order = Order::where('customer_name', 'Ibu Daging Satuan')->firstOrFail();
+        $this->assertSame('ingredients_only', $order->start_type);
+        $this->assertEquals(42500.0, (float) $order->total_price);
+
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id,
+            'material_id' => $chicken->id,
+            'material_name' => 'Daging Ayam',
+            'quantity' => 1.000,
+            'unit' => 'Kg',
+            'unit_price' => 40000.00,
+            'subtotal' => 40000.00,
+        ]);
+
+        // Beralih kembali ke mode racikan wajib membersihkan daging dari extraItems agar tidak terhitung ganda
+        $switchComponent = Livewire::test(RecipeCalculator::class)
+            ->set('startType', 'ingredients_only')
+            ->call('incrementExtra', $chicken->id)
+            ->call('incrementExtra', $egg->id)
+            ->set('startType', 'start_from_zero')
+            ->assertSet('extraItems', [$egg->id => 1]);
+
+        $chickenRows = collect($switchComponent->get('breakdown'))->where('name', 'Daging Ayam');
+        $this->assertCount(0, $chickenRows);
+    }
 }
