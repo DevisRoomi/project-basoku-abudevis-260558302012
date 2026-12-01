@@ -239,12 +239,12 @@
                     if ($kioskWaDigits !== '') {
                         $quotedKioskDigits = preg_quote($kioskWaDigits, '/');
                         $formattedHtml = preg_replace(
-                            '/\[([^\]]+)\]\((https:\/\/wa\.me\/'.$quotedKioskDigits.'(?:\?text=[A-Za-z0-9%._~+\-]+)?)\)/',
+                            '/\[([^\]]+)\]\((https:\/\/wa\.me\/'.$quotedKioskDigits.'(?![0-9])(?:\?text=[A-Za-z0-9%._~+\-]+)?)\)/',
                             '<a href="$2" target="_blank" rel="noopener noreferrer" class="underline decoration-[#2D4235]/60 font-bold text-[#2D4235] hover:text-[#8B231A]">$1</a>',
                             $formattedHtml
                         ) ?? $formattedHtml;
                         $formattedHtml = preg_replace(
-                            '/(?<!href=")(https:\/\/wa\.me\/'.$quotedKioskDigits.'(?:\?text=[A-Za-z0-9%._~+\-]+)?)/',
+                            '/(?<!href=")(?<!>)(https:\/\/wa\.me\/'.$quotedKioskDigits.'(?![0-9])(?:\?text=[A-Za-z0-9%._~+\-]+)?)/',
                             '<a href="$1" target="_blank" rel="noopener noreferrer" class="underline decoration-[#2D4235]/60 font-bold text-[#2D4235] hover:text-[#8B231A] break-all">$1</a>',
                             $formattedHtml
                         ) ?? $formattedHtml;

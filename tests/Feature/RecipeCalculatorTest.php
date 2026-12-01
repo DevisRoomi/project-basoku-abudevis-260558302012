@@ -584,6 +584,8 @@ class RecipeCalculatorTest extends TestCase
         Livewire::test(RecipeCalculator::class)
             ->set('meatWeight', '')
             ->assertHasNoErrors()
+            ->assertSee('Sapi (500g)')
+            ->assertDontSee('Sapi (0g)')
             ->assertSet('totalProportionalCost', 79960.0)
             ->set('customFlourRatio', '')
             ->assertHasNoErrors()

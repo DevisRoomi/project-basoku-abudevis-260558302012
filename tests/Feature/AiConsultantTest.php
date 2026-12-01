@@ -400,7 +400,7 @@ class AiConsultantTest extends TestCase
                             'parts' => [
                                 ['thought' => true, 'text' => 'Pemikiran internal rahasia model'],
                                 ['text' => 'Gunakan rasio tepung yang pas.'],
-                                ['text' => 'WA resmi: https://wa.me/6285122797969 bukan https://wa.me/6289999999999'],
+                                ['text' => 'WA resmi: https://wa.me/6285122797969 bukan https://wa.me/6289999999999 dan bukan https://wa.me/6285122797969999'],
                             ],
                         ],
                     ],
@@ -414,7 +414,8 @@ class AiConsultantTest extends TestCase
             ->assertSee('Gunakan rasio tepung yang pas.')
             ->assertDontSee('Pemikiran internal rahasia model')
             ->assertSeeHtml('href="https://wa.me/6285122797969"')
-            ->assertDontSeeHtml('href="https://wa.me/6289999999999"');
+            ->assertDontSeeHtml('href="https://wa.me/6289999999999"')
+            ->assertDontSeeHtml('6285122797969</a>999');
 
         // Pertanyaan kuliner dengan kata 'saran' tidak boleh tersesat ke fallback kritik/WA
         Config::set('services.gemini.key', null);

@@ -227,10 +227,22 @@
                                                     id="order-status-{{ $order->id }}"
                                                     name="order_status_{{ $order->id }}"
                                                     wire:key="order-status-{{ $order->id }}-{{ $normalizedStatus }}"
-                                                    wire:change="updateStatus({{ $order->id }}, $event.target.value)"
+                                                    x-on:change="
+                                                        const nextVal = $event.target.value;
+                                                        const prevVal = '{{ $normalizedStatus }}';
+                                                        if (nextVal === 'cancelled' && !confirm('Batalkan pesanan {{ $order->orderCode() }} ini?')) {
+                                                            $event.target.value = prevVal;
+                                                            return;
+                                                        }
+                                                        if (prevVal === 'completed' && nextVal !== 'completed' && !confirm('Pesanan {{ $order->orderCode() }} sudah berstatus Selesai. Yakin ubah statusnya?')) {
+                                                            $event.target.value = prevVal;
+                                                            return;
+                                                        }
+                                                        $wire.updateStatus({{ $order->id }}, nextVal);
+                                                    "
                                                     wire:loading.attr="disabled"
                                                     wire:target="updateStatus"
-                                                    aria-label="Ubah status pesanan #{{ $order->id }}"
+                                                    aria-label="Ubah status pesanan {{ $order->orderCode() }}"
                                                     class="text-xs font-bold rounded-xl py-1.5 pl-3 pr-8 border cursor-pointer focus:outline-none transition-colors appearance-none disabled:opacity-50 {{ match($normalizedStatus) {
                                                         'pending' => 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100',
                                                         'processing' => 'bg-blue-50 text-blue-900 border-blue-300 hover:bg-blue-100',

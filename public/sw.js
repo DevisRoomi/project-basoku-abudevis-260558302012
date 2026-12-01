@@ -1,5 +1,5 @@
 // Service Worker Minimalis BASOKU — Static Asset Cache Only (Aman untuk Sesi Login)
-const CACHE_NAME = 'basoku-static-v4';
+const CACHE_NAME = 'basoku-static-v5';
 const ASSETS_TO_CACHE = [
   '/manifest.json',
   '/favicon.svg',
@@ -31,6 +31,7 @@ function isCacheableStaticRequest(request, url) {
   if (request.method !== 'GET') return false;
   if (url.origin !== self.location.origin) return false;
   if (request.mode === 'navigate') return false;
+  if (url.pathname.startsWith('/livewire/')) return false;
   if (request.headers.get('accept')?.includes('text/html')) return false;
 
   if (STATIC_PATH_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {

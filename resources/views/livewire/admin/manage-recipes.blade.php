@@ -33,6 +33,7 @@
                 <a
                     href="{{ route('calculator') }}"
                     target="_blank"
+                    rel="noopener noreferrer"
                     class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#2D4235] hover:bg-[#1E2D24] text-[#FAF7F2] font-bold text-xs shadow-sm transition-all duration-150 cursor-pointer"
                 >
                     <span>Cek Kalkulator</span>

@@ -41,34 +41,6 @@
         <div class="lg:col-span-7 space-y-5">
 
             <!-- ──────────────────────────────────── -->
-            <!-- Tab Mode Perhitungan (Khusus Mulai dari Nol) -->
-            <!-- ──────────────────────────────────── -->
-            @if ($startType === 'start_from_zero')
-                <div class="p-1 rounded-full bg-[#FAF7F2] border border-[#26221E]/10 flex items-center gap-1.5 shadow-xs">
-                    <button
-                        type="button"
-                        wire:click="$set('calculationMode', 'weight')"
-                        class="flex-1 py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 focus:outline-none {{ $calculationMode === 'weight' ? 'bg-[#2D4235] text-white shadow-sm' : 'text-[#26221E]/70 hover:text-[#26221E] hover:bg-black/5' }}"
-                    >
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0012 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-16.5-.52c-1.01.143-2.01.317-3 .52m16.5 0a48.72 48.72 0 01-16.5 0" />
-                        </svg>
-                        <span>Hitung Berdasarkan Berat</span>
-                    </button>
-                    <button
-                        type="button"
-                        wire:click="$set('calculationMode', 'budget')"
-                        class="flex-1 py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 focus:outline-none {{ $calculationMode === 'budget' ? 'bg-[#2D4235] text-white shadow-sm' : 'text-[#26221E]/70 hover:text-[#26221E] hover:bg-black/5' }}"
-                    >
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6H2.25m0 0v1.5m0-1.5h1.5m0 0h16.5m-16.5 0a.75.75 0 01-.75-.75V3m0 3h1.5m16.5 0a.75.75 0 00.75-.75V3m0 3v1.5m0-1.5h-1.5m0 0H3.75" />
-                        </svg>
-                        <span>Sesuaikan Anggaran</span>
-                    </button>
-                </div>
-            @endif
-
-            <!-- ──────────────────────────────────── -->
             <!-- 1. Mulai dari Mana?                  -->
             <!-- ──────────────────────────────────── -->
             <fieldset>
@@ -135,6 +107,34 @@
                     </button>
                 </div>
             </fieldset>
+
+            <!-- ──────────────────────────────────── -->
+            <!-- Tab Mode Perhitungan (Khusus Mulai dari Nol — di bawah Step 1 agar anti layout shift) -->
+            <!-- ──────────────────────────────────── -->
+            @if ($startType === 'start_from_zero')
+                <div class="p-1 rounded-full bg-[#FAF7F2] border border-[#26221E]/10 flex items-center gap-1.5 shadow-xs">
+                    <button
+                        type="button"
+                        wire:click="$set('calculationMode', 'weight')"
+                        class="flex-1 py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 focus:outline-none {{ $calculationMode === 'weight' ? 'bg-[#2D4235] text-white shadow-sm' : 'text-[#26221E]/70 hover:text-[#26221E] hover:bg-black/5' }}"
+                    >
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0012 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-16.5-.52c-1.01.143-2.01.317-3 .52m16.5 0a48.72 48.72 0 01-16.5 0" />
+                        </svg>
+                        <span>Hitung Berdasarkan Berat</span>
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="$set('calculationMode', 'budget')"
+                        class="flex-1 py-2.5 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 focus:outline-none {{ $calculationMode === 'budget' ? 'bg-[#2D4235] text-white shadow-sm' : 'text-[#26221E]/70 hover:text-[#26221E] hover:bg-black/5' }}"
+                    >
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6H2.25m0 0v1.5m0-1.5h1.5m0 0h16.5m-16.5 0a.75.75 0 01-.75-.75V3m0 3h1.5m16.5 0a.75.75 0 00.75-.75V3m0 3v1.5m0-1.5h-1.5m0 0H3.75" />
+                        </svg>
+                        <span>Sesuaikan Anggaran</span>
+                    </button>
+                </div>
+            @endif
 
             @if ($startType !== 'ingredients_only')
             <!-- ──────────────────────────────────── -->
@@ -970,7 +970,9 @@
 
                     <!-- Info Parameter Singkat -->
                     @php
-                        $receiptMeatWeight = is_numeric($meatWeight) ? (int) $meatWeight : 0;
+                        $receiptMeatWeight = is_numeric($meatWeight) && (int) $meatWeight > 0
+                            ? max(500, min(50000, (int) $meatWeight))
+                            : ($startType === 'ingredients_only' ? 0 : 500);
                         $receiptCustomRatio = is_numeric($customFlourRatio) ? max(10, min(450, (int) $customFlourRatio)) : 20;
                     @endphp
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-1.5 py-2.5 sm:py-2 px-2.5 rounded-xl bg-black/15 border border-white/10 text-xs mb-2.5 text-center">
