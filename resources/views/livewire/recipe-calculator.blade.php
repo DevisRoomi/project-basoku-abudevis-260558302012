@@ -41,9 +41,9 @@
         <div class="lg:col-span-7 space-y-5">
 
             <!-- ──────────────────────────────────── -->
-            <!-- Tab Mode Perhitungan (Khusus Racikan) -->
+            <!-- Tab Mode Perhitungan (Khusus Mulai dari Nol) -->
             <!-- ──────────────────────────────────── -->
-            @if ($startType !== 'ingredients_only')
+            @if ($startType === 'start_from_zero')
                 <div class="p-1 rounded-full bg-[#FAF7F2] border border-[#26221E]/10 flex items-center gap-1.5 shadow-xs">
                     <button
                         type="button"
@@ -143,7 +143,7 @@
             <fieldset>
                 <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">2</span>
-                    Pilih Daging
+                    {{ $startType === 'own_meat' ? 'Jenis Daging yang Anda Bawa' : 'Pilih Daging' }}
                 </legend>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <!-- Daging Sapi -->
@@ -159,7 +159,9 @@
                             <span class="block font-bold text-sm text-[#26221E] leading-tight">Daging Sapi</span>
                             <span class="block text-[11px] text-[#5A534A] mt-0.5 truncate">
                                 Sapi segar paha / gandik &bull;
-                                @if (!($catalogPrices['beef_available'] ?? true))
+                                @if ($startType === 'own_meat')
+                                    <strong class="text-[#2D4235]">Bawa Sendiri (Rp 0)</strong>
+                                @elseif (!($catalogPrices['beef_available'] ?? true))
                                     <strong class="text-[#8B231A]">Stok Habis</strong>
                                 @else
                                     <strong class="text-[#B84E26]">Rp {{ number_format($catalogPrices['beef_per_kg'] ?? 140000, 0, ',', '.') }}/kg</strong>
@@ -181,7 +183,9 @@
                             <span class="block font-bold text-sm text-[#26221E] leading-tight">Daging Ayam</span>
                             <span class="block text-[11px] text-[#5A534A] mt-0.5 truncate">
                                 Dada ayam fillet bersih &bull;
-                                @if (!($catalogPrices['chicken_available'] ?? true))
+                                @if ($startType === 'own_meat')
+                                    <strong class="text-[#2D4235]">Bawa Sendiri (Rp 0)</strong>
+                                @elseif (!($catalogPrices['chicken_available'] ?? true))
                                     <strong class="text-[#8B231A]">Stok Habis</strong>
                                 @else
                                     <strong class="text-[#B84E26]">Rp {{ number_format($catalogPrices['chicken_per_kg'] ?? 40000, 0, ',', '.') }}/kg</strong>
@@ -195,12 +199,17 @@
             <!-- ──────────────────────────────────── -->
             <!-- 3. Atur Berat / Anggaran             -->
             <!-- ──────────────────────────────────── -->
-            @if ($calculationMode === 'weight')
-                <fieldset>
+            @if ($calculationMode === 'weight' || $startType === 'own_meat')
+                <fieldset wire:key="step-3-weight">
                     <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">3</span>
-                        Berat Daging (Gram)
+                        {{ $startType === 'own_meat' ? 'Berat Daging yang Anda Bawa (Gram)' : 'Berat Daging (Gram)' }}
                     </legend>
+                    @if ($startType === 'own_meat')
+                        <p class="text-[11px] text-[#5A534A] mb-2.5 leading-relaxed">
+                            Masukkan berat daging bawaan Anda agar takaran tepung, bumbu, dan ongkos selepan dihitung akurat.
+                        </p>
+                    @endif
                     
                     @php
                         $safeMeatWeight = is_numeric($meatWeight) && (int) $meatWeight > 0 ? (int) $meatWeight : 500;
@@ -369,7 +378,7 @@
                     </div>
                 </fieldset>
             @else
-                <fieldset>
+                <fieldset wire:key="step-3-budget">
                     <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">3</span>
                         Batas Anggaran Belanja (Rp)

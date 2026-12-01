@@ -379,6 +379,10 @@ class RecipeCalculator extends Component
 
     public function updatingStartType(string $value): void
     {
+        if ($value !== 'start_from_zero') {
+            $this->calculationMode = 'weight';
+        }
+
         if ($this->startType === 'ingredients_only' && $value !== 'ingredients_only') {
             if (! is_numeric($this->meatWeight) || (int) $this->meatWeight < 500) {
                 $this->meatWeight = 500;
@@ -512,6 +516,10 @@ class RecipeCalculator extends Component
         }
         if (! in_array($this->startType, ['start_from_zero', 'own_meat', 'ingredients_only'], true)) {
             $this->startType = 'start_from_zero';
+        }
+        // Mode Anggaran hanya berlaku untuk 'Mulai dari Nol'; pembeli yang bawa daging sendiri selalu memakai berat daging bawaannya
+        if ($this->startType !== 'start_from_zero') {
+            $this->calculationMode = 'weight';
         }
         if (! in_array($this->meatType, ['sapi', 'ayam'], true)) {
             $this->meatType = 'sapi';

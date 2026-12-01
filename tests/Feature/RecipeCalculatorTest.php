@@ -99,17 +99,26 @@ class RecipeCalculatorTest extends TestCase
         $this->assertLessThanOrEqual(100000.0, (float) $component->get('totalMarketCost'));
     }
 
-    public function test_budget_mode_with_own_meat_has_lower_minimum_threshold(): void
+    public function test_own_meat_mode_forces_weight_input_and_hides_budget_mode(): void
     {
         $component = Livewire::test(RecipeCalculator::class)
-            ->set('startType', 'own_meat')
             ->set('calculationMode', 'budget')
             ->set('budget', 50000)
+            ->assertNotSet('budgetError', null)
+            ->set('startType', 'own_meat')
+            ->assertSet('calculationMode', 'weight')
             ->assertSet('budgetError', null)
-            ->assertSet('meatWeight', 2500)
-            ->assertDontSee('Anggaran Belum Mencukupi');
+            ->assertSee('Jenis Daging yang Anda Bawa')
+            ->assertSee('Berat Daging yang Anda Bawa (Gram)')
+            ->assertDontSee('Sesuaikan Anggaran')
+            ->set('meatWeight', 1500)
+            ->set('calculationMode', 'budget')
+            ->assertSet('calculationMode', 'weight')
+            ->assertSet('meatWeight', 1500);
 
-        $this->assertLessThanOrEqual(50000.0, (float) $component->get('totalMarketCost'));
+        // Kembali ke Mulai dari Nol menampilkan tab Sesuaikan Anggaran kembali
+        $component->set('startType', 'start_from_zero')
+            ->assertSee('Sesuaikan Anggaran');
     }
 
     public function test_open_and_close_checkout_modal(): void
@@ -591,7 +600,7 @@ class RecipeCalculatorTest extends TestCase
     public function test_budget_mode_handles_huge_budget_without_overflow(): void
     {
         Livewire::test(RecipeCalculator::class)
-            ->set('startType', 'own_meat')
+            ->set('startType', 'start_from_zero')
             ->set('useGrinding', false)
             ->set('calculationMode', 'budget')
             ->set('budget', '999999999999999')
