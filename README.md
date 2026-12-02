@@ -75,7 +75,7 @@ Aplikasi ini menyelesaikan masalah umum saat berbelanja bahan bakso di pasar: ke
 ![Halaman Beranda BASOKU](docs/screenshots/beranda-hero.png)
 
 ### 2. Kalkulator Takaran & Anggaran Bakso (Struk Live 1 Pintu)
-![Kalkulator Takaran & Anggaran BASOKU](docs/screenshots/kalkulator-racikan.png)
+![Kalkulator Takaran & Anggaran BASOKU](docs/screenshots/kalkulator-racikan.jpg)
 
 ### 3. Papan Daftar Harga Transparan & Jasa Selepan
 ![Daftar Harga Transparan BASOKU](docs/screenshots/daftar-harga.png)
