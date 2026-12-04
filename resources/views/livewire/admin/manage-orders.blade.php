@@ -1,4 +1,4 @@
-<main class="flex-1 flex flex-col min-w-0 overflow-y-auto" wire:poll.15s>
+<main class="flex-1 flex flex-col min-w-0 overflow-y-auto" wire:poll.visible.15s>
     <!-- Top Bar & Header Halaman -->
     <header class="bg-white/80 backdrop-blur-md border-b border-[#161210]/10 px-6 sm:px-8 py-5 shrink-0">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -330,22 +330,23 @@
             $selectedCode = $selectedOrder->orderCode();
             $selectedNormalizedStatus = $this->normalizeStatus($selectedOrder->status);
             $materialOnlyItems = $selectedOrder->orderItems->reject(
-                fn ($item) => str_contains(strtolower((string) $item->material_name), 'selepan')
+                fn ($item) => $item->material_id === null && str_contains(strtolower((string) $item->material_name), 'selepan')
             );
         @endphp
         <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="order-detail-title"
-            x-data
+            x-data="{ backdropPointerDown: false }"
             x-init="window.basokuFocusFirst($el)"
+            @pointerdown="backdropPointerDown = ($event.target === $el)"
+            @click.self="if (backdropPointerDown) { $wire.closeModal(); } backdropPointerDown = false;"
             @keydown.tab="window.basokuTrapFocus($el, $event)"
             @keydown.escape.window="$wire.closeModal()"
             class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-[#161210]/80 backdrop-blur-sm animate-fade-in"
         >
             <div
                 class="bg-[#FAF6F0] rounded-2xl w-full max-w-2xl p-6 sm:p-8 shadow-2xl border border-[#161210]/10 relative z-10 max-h-[90dvh] flex flex-col"
-                @click.away="$wire.closeModal()"
             >
                 <!-- Header Modal -->
                 <div class="flex items-start justify-between pb-4 border-b border-[#161210]/10 shrink-0">
@@ -445,7 +446,9 @@
                                 <tbody class="divide-y divide-[#161210]/5">
                                     @forelse ($materialOnlyItems as $item)
                                         @php
-                                            $isOwnMeatItem = $selectedOrder->isOwnMeat() && (float) $item->subtotal <= 0;
+                                            $isOwnMeatItem = $selectedOrder->isOwnMeat()
+                                                && (float) $item->subtotal <= 0
+                                                && str_contains(strtolower((string) $item->material_name), 'daging');
                                             $isRoundedCashItem = ! $isOwnMeatItem
                                                 && abs(round((float) $item->quantity * (float) $item->unit_price) - round((float) $item->subtotal)) >= 1;
                                         @endphp
@@ -639,7 +642,9 @@
                 <div style="font-weight: bold; margin-bottom: 4px;">RINCIAN KOMPONEN:</div>
                 @foreach ($materialOnlyItems as $item)
                     @php
-                        $isOwnMeatReceipt = $selectedOrder->isOwnMeat() && (float) $item->subtotal <= 0;
+                        $isOwnMeatReceipt = $selectedOrder->isOwnMeat()
+                            && (float) $item->subtotal <= 0
+                            && str_contains(strtolower((string) $item->material_name), 'daging');
                         $isRoundedCashReceipt = ! $isOwnMeatReceipt
                             && abs(round((float) $item->quantity * (float) $item->unit_price) - round((float) $item->subtotal)) >= 1;
                     @endphp

@@ -98,4 +98,17 @@ class MaterialCatalogTest extends TestCase
             ->assertSee('Kecap Manis')
             ->assertSee('Daun Seledri');
     }
+
+    public function test_embedded_catalog_preserves_anchor_cta_after_livewire_filter_and_can_reset_empty_search(): void
+    {
+        Livewire::test(MaterialCatalog::class, ['embedded' => true])
+            ->set('search', 'soun')
+            ->assertSee('href="#racikan-saya"', false)
+            ->set('search', 'bahan-tidak-ada-xyz')
+            ->assertSee('Tampilkan Semua Bahan')
+            ->call('resetFilters')
+            ->assertSet('search', '')
+            ->assertSet('activeCategory', 'all')
+            ->assertSee('Daging Sapi');
+    }
 }

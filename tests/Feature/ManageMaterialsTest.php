@@ -318,7 +318,8 @@ class ManageMaterialsTest extends TestCase
             ->test(ManageMaterials::class)
             ->call('openAddModal')
             ->assertSee('Jadikan Bahan Inti')
-            ->assertSee('@click.self="$wire.closeModal()"', false)
+            ->assertSee('@pointerdown="backdropPointerDown = ($event.target === $el)"', false)
+            ->assertSee('if (backdropPointerDown) { $wire.closeModal(); }', false)
             ->set('name', 'Daun Seledri Segar')
             ->set('category', 'bumbu')
             ->set('selling_mode', 'satuan')
@@ -338,16 +339,16 @@ class ManageMaterialsTest extends TestCase
             ->call('deleteMaterial', $custom->id)
             ->assertSee('telah dihapus');
 
-        $this->assertDatabaseMissing('materials', ['id' => $custom->id]);
+        $this->assertSoftDeleted('materials', ['id' => $custom->id]);
 
-        // 3. Bahan berstatus Inti (termasuk daging/tepung) juga tetap memiliki opsi hapus (tidak dikunci permanen)
+        // 3. Bahan berstatus Inti (termasuk daging/tepung) juga tetap memiliki opsi hapus (soft-delete menjaga laporan CSV historis)
         $beef = Material::where('slug', 'daging-sapi')->firstOrFail();
         Livewire::actingAs($this->admin)
             ->test(ManageMaterials::class)
             ->call('deleteMaterial', $beef->id)
             ->assertSee('telah dihapus');
 
-        $this->assertDatabaseMissing('materials', ['id' => $beef->id]);
+        $this->assertSoftDeleted('materials', ['id' => $beef->id]);
 
         // Kalkulator tetap aman tanpa error 500 meski Daging Sapi dihapus admin
         Livewire::test(RecipeCalculator::class)
@@ -425,5 +426,42 @@ class ManageMaterialsTest extends TestCase
             ->assertSee('Daging sapi paha segar utama');
 
         $this->assertTrue($beef->fresh()->isCoreMaterial());
+    }
+
+    public function test_kemasan_requires_package_fields_decimal_zero_point_is_not_inflated_and_seeder_preserves_admin_prices(): void
+    {
+        // 1. Mode kemasan wajib mengisi package_weight & package_price agar tidak pernah ditagih seharga 1 gram
+        Livewire::actingAs($this->admin)
+            ->test(ManageMaterials::class)
+            ->call('openAddModal')
+            ->set('name', 'Tepung Khusus Tanpa Kemasan')
+            ->set('category', 'tepung')
+            ->set('selling_mode', 'kemasan')
+            ->set('price', 20)
+            ->set('package_weight', null)
+            ->set('package_price', null)
+            ->call('save')
+            ->assertHasErrors(['package_weight', 'package_price']);
+
+        // Fallback effectivePackagePrice(500.0) juga tetap mengalikan berat fallback bila package_weight null di DB
+        $fallbackMat = new Material(['selling_mode' => 'kemasan', 'unit' => 'gram', 'price' => 18.0]);
+        $this->assertEquals(9000.0, $fallbackMat->effectivePackagePrice(500.0));
+
+        // 2. Desimal 3 digit diawali nol ("0.500") tidak boleh terinflasi 1000x menjadi 500
+        $merica = Material::where('slug', 'merica-bubuk-sachet')->firstOrFail();
+        Livewire::actingAs($this->admin)
+            ->test(ManageMaterials::class)
+            ->call('openEditModal', $merica->id)
+            ->set('core_dose_per_kg', '0.500')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertEquals(0.5, (float) $merica->fresh()->core_dose_per_kg);
+
+        // 3. Menjalankan ulang MaterialSeeder bersifat non-destruktif (harga & flag custom admin tetap terjaga)
+        $beef = Material::where('slug', 'daging-sapi')->firstOrFail();
+        $beef->update(['price' => 165.00, 'package_price' => 165000.00]);
+        $this->seed(MaterialSeeder::class);
+        $this->assertEquals(165.0, (float) $beef->fresh()->price);
+        $this->assertEquals(165000.0, (float) $beef->fresh()->package_price);
     }
 }

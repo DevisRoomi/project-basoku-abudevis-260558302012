@@ -15,10 +15,12 @@ class RecipeFormulaSeeder extends Seeder
         $formulas = RecipeFormula::defaultFormulas();
 
         foreach ($formulas as $code => $data) {
-            RecipeFormula::updateOrCreate(
+            RecipeFormula::firstOrCreate(
                 ['code' => $code],
                 array_merge($data, ['code' => $code])
             );
         }
+
+        RecipeFormula::clearCache();
     }
 }

@@ -1215,4 +1215,63 @@ class RecipeCalculatorTest extends TestCase
             ->call('incrementExtra', $seledri->id)
             ->assertSet('totalMarketCost', 44000.0);
     }
+
+    public function test_odd_weight_blend_has_no_phantom_pack_and_stays_monotonic(): void
+    {
+        // 5002g Enak (20%) campur 3:1 -> 1000g tepung bulat -> 750g Tapioka + 250g Sagu (tepat 1 Pack Sagu, bukan 2 Pack hantu!)
+        $calc5002 = Livewire::test(RecipeCalculator::class)
+            ->set('preference', 'enak')
+            ->set('flourMode', 'blend')
+            ->set('flourType', 'tapioka')
+            ->set('secondaryFlourType', 'sagu')
+            ->set('flourBlendRatio', '3:1')
+            ->set('meatWeight', 5002);
+
+        $saguRow = collect($calc5002->get('breakdown'))->firstWhere('flour_key', 'sagu');
+        $this->assertNotNull($saguRow);
+        $this->assertEquals(250.0, (float) $saguRow['weight']);
+        $this->assertSame(1, (int) $saguRow['packs_needed']);
+
+        $calc5004 = Livewire::test(RecipeCalculator::class)
+            ->set('preference', 'enak')
+            ->set('flourMode', 'blend')
+            ->set('flourType', 'tapioka')
+            ->set('secondaryFlourType', 'sagu')
+            ->set('flourBlendRatio', '3:1')
+            ->set('meatWeight', 5004);
+
+        // Biaya 5004g tidak boleh lebih murah dari 5002g (monoton penuh untuk binary search Mode Anggaran)
+        $this->assertGreaterThanOrEqual((float) $calc5002->get('totalMarketCost'), (float) $calc5004->get('totalMarketCost'));
+    }
+
+    public function test_checkout_requires_reconfirmation_when_admin_changes_price_mid_checkout(): void
+    {
+        $pickupDate = now()->addDay()->setTime(8, 0)->format('Y-m-d\TH:i');
+        $beef = Material::where('slug', 'daging-sapi')->firstOrFail();
+
+        $component = Livewire::test(RecipeCalculator::class)
+            ->call('openCheckout')
+            ->set('customerName', 'Pak Hendra')
+            ->set('customerPhone', '081234567890')
+            ->set('pickupTime', $pickupDate);
+
+        $oldTotal = (float) $component->get('totalMarketCost');
+
+        // Admin menaikkan harga Daging Sapi tepat saat modal checkout pembeli terbuka
+        $beef->update(['price' => 180.00, 'package_price' => 180000.00]);
+
+        // Klik simpan pertama harus menahan pesanan & memberi tahu total terbaru
+        $component->call('processCheckout')
+            ->assertHasErrors(['calculation'])
+            ->assertSet('confirmedOrderCode', null);
+
+        $this->assertGreaterThan($oldTotal, (float) $component->get('totalMarketCost'));
+        $this->assertSame(0, Order::where('customer_name', 'Pak Hendra')->count());
+
+        // Klik simpan kedua setelah melihat harga terbaru berhasil menyimpan dengan total segar
+        $component->call('processCheckout')
+            ->assertHasNoErrors();
+
+        $this->assertSame(1, Order::where('customer_name', 'Pak Hendra')->count());
+    }
 }

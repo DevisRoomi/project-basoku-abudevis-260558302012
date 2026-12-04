@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Material;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class MaterialSeeder extends Seeder
 {
@@ -288,30 +289,47 @@ class MaterialSeeder extends Seeder
             ],
         ];
 
-        // Migrasi data lama Garam Halus ke Garam Kasar jika ada
-        Material::where('name', 'Garam Halus')->update([
-            'slug' => 'garam-kasar',
-            'name' => 'Garam Kasar',
-            'selling_mode' => 'curah',
-            'unit' => 'Pack',
-            'package_unit' => 'Pack',
-            'package_weight' => 250.00,
-            'package_price' => 1500.00,
-            'price' => 6.00,
-            'is_core' => true,
-            'core_dose_per_kg' => 20.00,
-        ]);
-
-        foreach ($materials as $item) {
-            $existing = Material::where('slug', $item['slug'])
-                ->orWhere('name', $item['name'])
-                ->first();
-
-            if ($existing) {
-                $existing->update($item);
-            } else {
-                Material::create($item);
+        // Non-destruktif & atomik: hanya tambahkan bahan yang belum ada agar harga/stok/flag custom admin tidak tertimpa saat db:seed diulang
+        DB::transaction(function () use ($materials): void {
+            if (! Material::withTrashed()->where('slug', 'garam-kasar')->exists()) {
+                Material::where('name', 'Garam Halus')->update([
+                    'slug' => 'garam-kasar',
+                    'name' => 'Garam Kasar',
+                    'selling_mode' => 'curah',
+                    'unit' => 'Pack',
+                    'package_unit' => 'Pack',
+                    'package_weight' => 250.00,
+                    'package_price' => 1500.00,
+                    'price' => 6.00,
+                    'is_core' => true,
+                    'core_dose_per_kg' => 20.00,
+                ]);
             }
-        }
+
+            foreach ($materials as $item) {
+                $existing = Material::withTrashed()->where('slug', $item['slug'])->first()
+                    ?? Material::withTrashed()->where('name', $item['name'])->first();
+
+                if (! $existing) {
+                    Material::create($item);
+
+                    continue;
+                }
+
+                // Hanya lengkapi kolom metadata wajib yang masih kosong tanpa menimpa harga/stok/nama/flag admin
+                $patch = [];
+                if (empty($existing->slug) && ! Material::withTrashed()->where('slug', $item['slug'])->exists()) {
+                    $patch['slug'] = $item['slug'];
+                }
+                if ($existing->core_dose_per_kg === null && $item['core_dose_per_kg'] !== null && $existing->is_core) {
+                    $patch['core_dose_per_kg'] = $item['core_dose_per_kg'];
+                }
+                if ($patch !== []) {
+                    $existing->update($patch);
+                }
+            }
+        });
+
+        Material::clearCache();
     }
 }

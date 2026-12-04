@@ -99,7 +99,8 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     @foreach ($recipes as $recipe)
                         @php
-                            $isIngredientsOnlyRecipe = (int) $recipe->meat_weight <= 0 && strtolower((string) $recipe->preference) === 'bahan_saja';
+                            $isIngredientsOnlyRecipe = $recipe->start_type === 'ingredients_only'
+                                || ((int) $recipe->meat_weight <= 0 && in_array(strtolower((string) $recipe->preference), ['bahan_saja', 'belanja_katalog'], true));
                         @endphp
                         <div wire:key="saved-recipe-{{ $recipe->id }}" class="bg-[#FAF7F2] rounded-3xl border border-[#26221E]/10 p-6 shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between">
                             <div>

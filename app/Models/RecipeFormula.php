@@ -190,7 +190,7 @@ class RecipeFormula extends Model
 
         $rows = [];
 
-        if ($coreSeasonings->isNotEmpty()) {
+        if ($pool->isNotEmpty()) {
             foreach ($coreSeasonings as $material) {
                 $dosePerKg = $material->effectiveCoreDosePerKg();
                 if ($material->isUnitBased()) {
@@ -236,6 +236,36 @@ class RecipeFormula extends Model
         }
 
         return $rows;
+    }
+
+    /**
+     * Metadata bumbu inti aktif untuk pratinjau dinamis di modal edit /admin/resep.
+     *
+     * @param  EloquentCollection<int, Material>|null  $materials
+     * @return list<array{slug: string, name: string, is_unit_based: bool, dose_per_kg: float, unit_label: string}>
+     */
+    public static function coreSeasoningsMeta(?EloquentCollection $materials = null): array
+    {
+        $pool = $materials ?? Material::cachedAll();
+        $coreSeasonings = self::orderedCoreSeasonings($pool);
+
+        if ($pool->isNotEmpty()) {
+            return $coreSeasonings->map(fn (Material $material): array => [
+                'slug' => (string) $material->slug,
+                'name' => (string) $material->name,
+                'is_unit_based' => $material->isUnitBased(),
+                'dose_per_kg' => $material->effectiveCoreDosePerKg(),
+                'unit_label' => $material->isUnitBased() ? $material->effectivePackageUnit() : 'g',
+            ])->values()->all();
+        }
+
+        return array_map(static fn (array $spec): array => [
+            'slug' => $spec['slug'],
+            'name' => $spec['name'],
+            'is_unit_based' => $spec['selling_mode'] === 'satuan',
+            'dose_per_kg' => (float) $spec['dose_per_kg'],
+            'unit_label' => $spec['selling_mode'] === 'satuan' ? $spec['unit'] : 'g',
+        ], self::fallbackCoreSeasonings());
     }
 
     /**

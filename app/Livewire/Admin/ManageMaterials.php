@@ -102,7 +102,16 @@ class ManageMaterials extends Component
         $this->package_price = $material->package_price ? (float) $material->package_price : null;
         // Format harga tanpa trailing desimal jika bulat
         $this->price = (float) $material->price;
-        $this->manualPriceOverride = false;
+        $expectedAutoPrice = null;
+        if ($this->package_price !== null && $this->package_price > 0) {
+            $expectedAutoPrice = $this->selling_mode === 'satuan'
+                ? round((float) $this->package_price, 2)
+                : ($this->package_weight !== null && $this->package_weight > 0
+                    ? round((float) $this->package_price / (float) $this->package_weight, 2)
+                    : null);
+        }
+        $this->manualPriceOverride = $expectedAutoPrice !== null
+            && abs(round((float) $this->price, 2) - $expectedAutoPrice) >= 0.01;
         $this->is_available = (bool) $material->is_available;
         $this->is_core = (bool) $material->is_core;
         $this->core_dose_per_kg = $material->core_dose_per_kg !== null
@@ -137,8 +146,8 @@ class ManageMaterials extends Component
         if (str_contains($cleaned, '.') && str_contains($cleaned, ',')) {
             // Format Indonesia penuh: "140.000,50" -> "140000.50"
             $cleaned = str_replace(['.', ','], ['', '.'], $cleaned);
-        } elseif (preg_match('/^-?\d{1,3}(\.\d{3})+$/', $cleaned)) {
-            // Format ribuan Indonesia tanpa koma: "10.000" -> "10000"
+        } elseif (preg_match('/^-?[1-9]\d{0,2}(\.\d{3})+$/', $cleaned)) {
+            // Format ribuan Indonesia tanpa koma: "10.000" -> "10000" (tidak menelan desimal seperti "0.500")
             $cleaned = str_replace('.', '', $cleaned);
         } else {
             $cleaned = str_replace(',', '.', $cleaned);
@@ -186,10 +195,19 @@ class ManageMaterials extends Component
 
     public function updatedSellingMode(): void
     {
-        if ($this->selling_mode === 'satuan' && trim($this->package_unit) !== '') {
-            $this->unit = trim($this->package_unit);
-        } elseif ($this->selling_mode !== 'satuan' && trim($this->unit) === '') {
-            $this->unit = 'gram';
+        if ($this->selling_mode === 'satuan') {
+            if (trim($this->package_unit) !== '') {
+                $this->unit = trim($this->package_unit);
+            }
+            $currentDose = $this->normalizeDecimal($this->core_dose_per_kg);
+            if ($this->is_core && $currentDose !== null && $currentDose > 5) {
+                $pkgW = $this->normalizeDecimal($this->package_weight) ?? 0.0;
+                $this->core_dose_per_kg = $pkgW > 0 ? max(1, (int) ceil($currentDose / $pkgW)) : 1;
+            }
+        } else {
+            if (trim($this->unit) === '' || (trim($this->package_unit) !== '' && strcasecmp(trim($this->unit), trim($this->package_unit)) === 0)) {
+                $this->unit = 'gram';
+            }
         }
 
         $this->syncBasePriceFromPackage();
@@ -306,14 +324,14 @@ class ManageMaterials extends Component
                 'required',
                 'string',
                 'max:100',
-                Rule::unique('materials', 'name')->ignore($this->materialId),
+                Rule::unique('materials', 'name')->whereNull('deleted_at')->ignore($this->materialId),
             ],
             'category' => ['required', 'string', 'in:daging,tepung,bumbu,penyedap,pengikat,tambahan'],
             'selling_mode' => ['required', 'in:curah,kemasan,satuan'],
             'unit' => ['required', 'string', 'max:20'],
             'package_unit' => ['nullable', 'string', 'max:30'],
-            'package_weight' => ['nullable', 'numeric', 'gt:0', 'max:99999999'],
-            'package_price' => ['nullable', 'numeric', 'gt:0', 'max:9999999999'],
+            'package_weight' => [Rule::requiredIf($this->selling_mode === 'kemasan'), 'nullable', 'numeric', 'gt:0', 'max:99999999'],
+            'package_price' => [Rule::requiredIf($this->selling_mode === 'kemasan'), 'nullable', 'numeric', 'gt:0', 'max:9999999999'],
             'price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
             'is_available' => ['boolean'],
             'is_core' => ['boolean'],
@@ -326,7 +344,9 @@ class ManageMaterials extends Component
             'category.in' => 'Kategori bahan tidak valid.',
             'selling_mode.required' => 'Mode jual bahan wajib dipilih.',
             'unit.required' => 'Satuan acuan wajib diisi.',
+            'package_weight.required' => 'Berat isi per kemasan (gram) wajib diisi untuk bahan mode Kemasan Utuh.',
             'package_weight.gt' => 'Berat kemasan harus lebih dari 0 gram.',
+            'package_price.required' => 'Harga per kemasan wajib diisi untuk bahan mode Kemasan Utuh.',
             'package_price.gt' => 'Harga kemasan harus lebih dari Rp 0.',
             'price.required' => 'Harga bahan wajib diisi.',
             'price.numeric' => 'Harga harus berupa angka.',
@@ -340,8 +360,8 @@ class ManageMaterials extends Component
         $finalPkgPrice = $this->package_price !== null && $this->package_price !== '' ? (float) $this->package_price : null;
         $finalPrice = (float) $this->price;
 
-        // Jaga konsistensi harga katalog (package_price) vs kalkulator (price) bila admin langsung mengubah harga dasar
-        if (! $this->manualPriceOverride && $finalWeight !== null && $finalWeight > 0) {
+        // Jaga konsistensi harga katalog (package_price) vs kalkulator (price) bila admin langsung mengubah harga dasar (> 0)
+        if (! $this->manualPriceOverride && $finalPrice > 0 && $finalWeight !== null && $finalWeight > 0) {
             if ($this->selling_mode === 'satuan' && ($finalPkgPrice === null || round($finalPkgPrice, 2) !== round($finalPrice, 2))) {
                 $finalPkgPrice = round($finalPrice, 2);
             } elseif ($this->selling_mode !== 'satuan' && ($finalPkgPrice === null || round($finalPkgPrice / $finalWeight, 2) !== round($finalPrice, 2))) {
@@ -384,8 +404,15 @@ class ManageMaterials extends Component
 
             session()->flash('success', "Harga dan data bahan '{$material->name}' berhasil diperbarui.");
         } else {
-            $payload['slug'] = Material::generateUniqueSlug($this->name);
-            $material = Material::create($payload);
+            $trashedMatch = Material::onlyTrashed()->where('name', $this->name)->first();
+            if ($trashedMatch) {
+                $trashedMatch->restore();
+                $trashedMatch->update($payload);
+                $material = $trashedMatch;
+            } else {
+                $payload['slug'] = Material::generateUniqueSlug($this->name);
+                $material = Material::create($payload);
+            }
 
             session()->flash('success', "Bahan baru '{$material->name}' berhasil ditambahkan ke katalog.");
         }
@@ -443,24 +470,19 @@ class ManageMaterials extends Component
 
     public function render()
     {
-        $query = Material::query();
+        $allMaterials = Material::query()
+            ->orderBy('category')
+            ->orderBy('name')
+            ->get();
 
-        if ($this->selectedCategory !== 'semua') {
-            $query->where('category', $this->selectedCategory);
-        }
-
-        $materials = $query->orderBy('category')->orderBy('name')->get();
-
-        // Ambil daftar kategori unik dan jumlah total untuk filter tab (tanpa query di dalam Blade)
-        $allCategories = Material::select('category')->distinct()->pluck('category')->toArray();
-        $totalMaterialsCount = $this->selectedCategory === 'semua'
-            ? $materials->count()
-            : Material::count();
+        $materials = $this->selectedCategory === 'semua'
+            ? $allMaterials
+            : $allMaterials->where('category', $this->selectedCategory)->values();
 
         return view('livewire.admin.manage-materials', [
             'materials' => $materials,
-            'allCategories' => $allCategories,
-            'totalMaterialsCount' => $totalMaterialsCount,
+            'allCategories' => $allMaterials->pluck('category')->unique()->values()->all(),
+            'totalMaterialsCount' => $allMaterials->count(),
         ]);
     }
 }

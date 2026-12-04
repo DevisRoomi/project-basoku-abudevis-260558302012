@@ -46,7 +46,7 @@
     <!-- Main Workspace Container -->
     <main class="w-full overflow-x-clip text-[#26221E] py-10 sm:py-16">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
-            <livewire:recipe-calculator />
+            <livewire:recipe-calculator :embedded="true" />
         </div>
     </main>
 

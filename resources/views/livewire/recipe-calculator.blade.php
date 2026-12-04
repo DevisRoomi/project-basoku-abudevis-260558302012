@@ -459,15 +459,17 @@
                 ];
             @endphp
             <fieldset class="min-w-0 w-full">
+                <legend class="sr-only">4. Pilihan Jenis Tepung</legend>
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                    <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider flex items-center gap-2">
+                    <span aria-hidden="true" class="text-xs font-bold text-[#26221E] uppercase tracking-wider flex items-center gap-2">
                         <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">4</span>
                         Pilihan Jenis Tepung
-                    </legend>
+                    </span>
                     <div class="inline-flex p-0.5 rounded-full bg-[#FAF7F2] border border-[#26221E]/12 text-[11px] font-semibold">
                         <button
                             type="button"
                             wire:click="setFlourMode('blend')"
+                            aria-pressed="{{ $flourMode === 'blend' ? 'true' : 'false' }}"
                             class="px-3 py-1 rounded-full transition-colors cursor-pointer {{ $flourMode === 'blend' ? 'bg-[#2D4235] text-white shadow-2xs' : 'text-[#5A534A] hover:text-[#26221E]' }}"
                         >
                             Campur 2 Tepung
@@ -475,6 +477,7 @@
                         <button
                             type="button"
                             wire:click="setFlourMode('single')"
+                            aria-pressed="{{ $flourMode === 'single' ? 'true' : 'false' }}"
                             class="px-3 py-1 rounded-full transition-colors cursor-pointer {{ $flourMode === 'single' ? 'bg-[#2D4235] text-white shadow-2xs' : 'text-[#5A534A] hover:text-[#26221E]' }}"
                         >
                             1 Jenis Tepung
@@ -731,18 +734,18 @@
                                 type="range"
                                 id="custom-flour-slider"
                                 aria-label="Geser rasio tepung kustom dari 10% sampai 450%"
-                                wire:model.live="customFlourRatio"
+                                wire:model.live.debounce.150ms="customFlourRatio"
                                 min="10"
                                 max="450"
                                 step="5"
                                 class="w-full accent-[#D96B43] cursor-pointer"
                             />
-                            <div class="flex justify-between text-[10px] text-[#5A534A] mt-1 font-mono">
-                                <span>10% (Padat)</span>
-                                <span>100% (1:1)</span>
-                                <span>200% (1:2)</span>
-                                <span>350% (Cilok)</span>
-                                <span>450% (1:4,5)</span>
+                            <div class="flex justify-between gap-1 text-[10px] text-[#5A534A] mt-1 font-mono">
+                                <span>10%<span class="hidden sm:inline"> (Padat)</span></span>
+                                <span>100%<span class="hidden sm:inline"> (1:1)</span></span>
+                                <span>200%<span class="hidden sm:inline"> (1:2)</span></span>
+                                <span>350%<span class="hidden sm:inline"> (Cilok)</span></span>
+                                <span>450%<span class="hidden sm:inline"> (1:4,5)</span></span>
                             </div>
                         </div>
 
@@ -779,11 +782,12 @@
                     $activeCoreCount = $totalCoreSpices - $skippedCoreCount;
                 @endphp
                 <fieldset class="min-w-0 w-full">
+                    <legend class="sr-only">6. Bumbu dan Pengikat Racikan Umum</legend>
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider flex items-center gap-2">
+                        <span aria-hidden="true" class="text-xs font-bold text-[#26221E] uppercase tracking-wider flex items-center gap-2">
                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">6</span>
                             Bumbu &amp; Pengikat Racikan Umum
-                        </legend>
+                        </span>
                         <div class="flex items-center gap-2">
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold {{ $skippedCoreCount > 0 ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-[#E8ECE4] text-[#2D4235] border border-[#2D4235]/20' }}">
                                 {{ $activeCoreCount }}/{{ $totalCoreSpices }} Aktif
@@ -792,7 +796,9 @@
                                 <button
                                     type="button"
                                     wire:click="resetCoreSpices"
-                                    class="text-[11px] font-semibold text-[#B84E26] hover:underline cursor-pointer"
+                                    wire:loading.attr="disabled"
+                                    wire:target="resetCoreSpices"
+                                    class="text-[11px] font-semibold text-[#B84E26] hover:underline cursor-pointer disabled:opacity-50"
                                 >
                                     Aktifkan Semua
                                 </button>
@@ -820,8 +826,10 @@
                                     type="button"
                                     wire:key="core-spice-chip-{{ $spice['slug'] }}"
                                     wire:click="toggleCoreSpice('{{ $spice['slug'] }}')"
+                                    wire:loading.attr="disabled"
+                                    wire:target="toggleCoreSpice('{{ $spice['slug'] }}'), resetCoreSpices"
                                     aria-pressed="{{ $isSkipped ? 'false' : 'true' }}"
-                                    class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer {{ $chipClasses }}"
+                                    class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-60 {{ $chipClasses }}"
                                 >
                                     <div class="flex items-center gap-2 min-w-0">
                                         <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 {{ $isSkipped ? 'bg-[#26221E]/10 text-[#5A534A]' : ($isOutOfStock ? 'bg-amber-500 text-white' : 'bg-[#2D4235] text-white') }}" aria-hidden="true">
@@ -889,14 +897,15 @@
                 <!-- MODE BELI BAHAN SAJA: Pilih Bebas Bahan Kios (Tanpa Wajib Tepung!) -->
                 <!-- ────────────────────────────────────────────────────────────────── -->
                 <fieldset x-data="{ catFilter: @entangle('looseCategoryFilter') }" class="min-w-0 w-full">
+                    <legend class="sr-only">2. Pilih Bahan Kios Bebas (Semua Kategori)</legend>
                     @php
                         $selectedLooseQty = array_sum($extraItems);
                     @endphp
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                        <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider flex items-center gap-2">
+                        <span aria-hidden="true" class="text-xs font-bold text-[#26221E] uppercase tracking-wider flex items-center gap-2">
                             <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">2</span>
                             Pilih Bahan Kios Bebas (Semua Kategori)
-                        </legend>
+                        </span>
                         @if ($selectedLooseQty > 0)
                             <div class="flex items-center gap-2">
                                 <span class="px-2 py-0.5 rounded-full bg-[#2D4235] text-[#F4EFE6] text-[10px] font-mono font-bold">
@@ -1189,9 +1198,18 @@
                                 Rincian Belanja Resep
                             </h2>
                         </div>
-                        <span class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-xs text-[#F4EFE6] shrink-0" aria-hidden="true">
-                            🧾
-                        </span>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span
+                                wire:loading.delay.short
+                                wire:target="startType,calculationMode,meatType,meatWeight,budget,flourMode,flourType,secondaryFlourType,flourBlendRatio,preference,customFlourRatio,useGrinding,setFlourMode,toggleCoreSpice,resetCoreSpices,incrementExtra,decrementExtra,removeExtra,clearExtras"
+                                class="text-[10px] font-mono text-amber-200 animate-pulse"
+                            >
+                                Menghitung...
+                            </span>
+                            <span class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-xs text-[#F4EFE6] shrink-0" aria-hidden="true">
+                                🧾
+                            </span>
+                        </div>
                     </div>
 
                     <!-- Notice Pill (Required String by Tests) -->
@@ -1424,7 +1442,7 @@
 
                     <!-- Tombol Aksi: Simpan Racikan & Pesan via WhatsApp -->
                     @php
-                        $cannotOrder = empty($breakdown) || $budgetError || $availabilityError;
+                        $cannotOrder = empty($breakdown) || $totalMarketCost <= 0 || $budgetError || $availabilityError;
                     @endphp
                     <div class="flex flex-col sm:flex-row gap-2.5">
                         <!-- Tombol Simpan Racikan -->
@@ -1486,9 +1504,10 @@
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-checkout-title"
-            x-data
+            x-data="{ backdropPointerDown: false }"
             x-init="window.basokuFocusFirst($el)"
-            @click.self="$wire.closeCheckout()"
+            @pointerdown="backdropPointerDown = ($event.target === $el)"
+            @click.self="if (backdropPointerDown) { $wire.closeCheckout(); } backdropPointerDown = false;"
             @keydown.tab="window.basokuTrapFocus($el, $event)"
             @keydown.escape.window="$wire.closeCheckout()"
         >
@@ -1750,9 +1769,10 @@
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-save-title"
-            x-data
+            x-data="{ backdropPointerDown: false }"
             x-init="window.basokuFocusFirst($el)"
-            @click.self="$wire.closeSaveModal()"
+            @pointerdown="backdropPointerDown = ($event.target === $el)"
+            @click.self="if (backdropPointerDown) { $wire.closeSaveModal(); } backdropPointerDown = false;"
             @keydown.tab="window.basokuTrapFocus($el, $event)"
             @keydown.escape.window="$wire.closeSaveModal()"
         >

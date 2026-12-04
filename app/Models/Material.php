@@ -6,12 +6,13 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class Material extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     public const CACHE_KEY = 'basoku.materials.all';
 
@@ -117,6 +118,7 @@ class Material extends Model
 
         static::saved(fn (): null => self::clearCache());
         static::deleted(fn (): null => self::clearCache());
+        static::restored(fn (): null => self::clearCache());
     }
 
     /**
@@ -275,7 +277,7 @@ class Material extends Model
         $suffix = 2;
 
         while (
-            self::query()
+            self::withTrashed()
                 ->where('slug', $candidate)
                 ->when($ignoreId !== null, fn ($q) => $q->where('id', '!=', $ignoreId))
                 ->exists()
@@ -325,8 +327,10 @@ class Material extends Model
 
     /**
      * Harga jual kanonik per 1 kemasan/satuan/kg acuan untuk tampilan katalog dan checkout.
+     *
+     * @param  float  $fallbackWeight  Berat kemasan fallback (gram) bila package_weight kosong pada bahan non-satuan.
      */
-    public function effectivePackagePrice(): float
+    public function effectivePackagePrice(float $fallbackWeight = 1.0): float
     {
         $pkgPrice = (float) ($this->package_price ?? 0);
         if ($pkgPrice > 0) {
@@ -347,7 +351,7 @@ class Material extends Model
             return round($basePrice * 1000.0, 2);
         }
 
-        return $basePrice;
+        return round($basePrice * max(1.0, $fallbackWeight), 2);
     }
 
     /**

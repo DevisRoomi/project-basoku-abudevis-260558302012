@@ -260,13 +260,15 @@
 
                             @php
                                 $visibleOrderItems = (float) $order->grinding_fee > 0
-                                    ? $order->orderItems->reject(fn ($item) => str_contains(strtolower((string) $item->material_name), 'selepan'))
+                                    ? $order->orderItems->reject(fn ($item) => $item->material_id === null && str_contains(strtolower((string) $item->material_name), 'selepan'))
                                     : $order->orderItems;
                             @endphp
                             <div class="divide-y divide-[#26221E]/10 border border-[#26221E]/10 rounded-2xl overflow-hidden bg-white">
                                 @forelse ($visibleOrderItems as $item)
                                     @php
-                                        $isOwnMeatItem = $order->isOwnMeat() && (float) $item->subtotal <= 0;
+                                        $isOwnMeatItem = $order->isOwnMeat()
+                                            && (float) $item->subtotal <= 0
+                                            && str_contains(strtolower((string) $item->material_name), 'daging');
                                         $isRoundedCashItem = ! $isOwnMeatItem
                                             && abs(round((float) $item->quantity * (float) $item->unit_price) - round((float) $item->subtotal)) >= 1;
                                     @endphp

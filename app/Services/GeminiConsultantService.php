@@ -203,8 +203,9 @@ class GeminiConsultantService
         foreach ($materials as $mat) {
             $pkgPrice = number_format($mat->effectivePackagePrice(), 0, ',', '.');
             $pkgUnit = $mat->effectivePackageUnit();
-            $pkgWeight = number_format($mat->effectivePackageWeight(), 0, ',', '.');
-            $lines[] = "- {$mat->name}: Rp {$pkgPrice} / {$pkgUnit} ({$pkgWeight}g, {$mat->sellingModeLabel()})";
+            $rawWeight = (float) ($mat->package_weight ?? 0);
+            $weightPart = $rawWeight > 0 ? number_format($rawWeight, 0, ',', '.').'g, ' : '';
+            $lines[] = "- {$mat->name}: Rp {$pkgPrice} / {$pkgUnit} ({$weightPart}{$mat->sellingModeLabel()})";
         }
 
         $lines[] = '- Jasa Selepan / Penggilingan Bakso: Rp '.number_format($grindingFee, 0, ',', '.').' / kg daging (termasuk es batu penggilingan)';
@@ -262,6 +263,10 @@ class GeminiConsultantService
         $closeHour = sprintf('%02d.00', (int) config('services.kiosk.close_hour', 12));
         $wa = $this->kioskWhatsAppInfo();
         $catalogPriceLines = $this->buildLiveCatalogPriceLines();
+        $coreNames = RecipeFormula::orderedCoreSeasonings(Material::cachedAll())->pluck('name')->all();
+        $coreSummary = $coreNames !== []
+            ? count($coreNames).' Bumbu & pengikat racikan umum (auto-masuk di kalkulator & bisa di-skip 1-klik mis. tanpa micin/telur): '.implode(', ', $coreNames).'.'
+            : 'Bumbu & pengikat racikan dapat dipilih bebas di kalkulator.';
 
         return <<<PROMPT
 Anda adalah "Tanya BASOKU" — Asisten Konsultan Ahli Adonan & Selepan Pasar dari kios BASOKU.
@@ -273,7 +278,7 @@ Profil & Informasi Resmi Kios BASOKU:
 - Patokan Lokasi: Area Los Selepan Pasar Klakah, dekat Puskesmas Klakah & Jl. Gn. Ringgit
 - Jam Buka Operasional: Setiap hari (Senin s/d Minggu), buka subuh pukul {$openHour} - {$closeHour} WIB
 - Kontak WhatsApp Resmi Kios / Penjual: {$wa['display']} ({$wa['url']})
-- Layanan Utama: Belanja bahan baku segar (daging sapi gandik/paha, urat sengkel/brisket, tepung tapioka & sagu, 7 bumbu inti racikan umum yang bisa di-skip, pelengkap mangkok seperti mie soun 7rb/10rb, saos, kecap, daun seledri) dan jasa giling/selepan adonan bakso berkualitas tinggi.
+- Layanan Utama: Belanja bahan baku segar (daging sapi gandik/paha, urat sengkel/brisket, tepung tapioka/sagu/probakso/terigu dengan opsi campur 2 tepung, bumbu inti racikan umum yang bisa di-skip, pelengkap mangkok seperti mie soun, saos, kecap, daun seledri sesuai harga aktif di bawah) dan jasa giling/selepan adonan bakso berkualitas tinggi.
 
 Daftar Harga Bahan Aktif & Tarif Selepan BASOKU Saat Ini:
 {$catalogPriceLines}
@@ -291,7 +296,7 @@ Persona & Pengetahuan Ahli:
 2. Sangat menguasai ilmu adonan bakso:
    - Kimia protein daging dingin: peran protein miosin yang harus diekstrak garam pada suhu dingin (< 15°C) menggunakan es batu (15%-20% dari bobot daging).
    - Rasio tepung aktif di toko BASOKU saat ini: {$ratioSummary}. Mendukung 1 jenis tepung maupun campuran 2 tepung (racikan umum pasar: Tapioka + Sagu 1:1, 2:1, 1:2, atau 3:1).
-   - 7 Bumbu & pengikat racikan umum (auto-masuk di kalkulator & bisa di-skip 1-klik mis. tanpa micin/telur): Bawang Putih Kupas, Bawang Merah Goreng, Garam Kasar, Micin Sasa, Penyedap Masako, Merica Bubuk (Lada), dan Telur Ayam.
+   - {$coreSummary}
    - Pemilihan bagian daging: Gandik/Paha Belakang (Topside) untuk bakso halus kenyal, Sengkel/Urat Brisket untuk bakso urat.
    - Urutan penggilingan di mesin selepan: Daging + es + garam di awal; tepung dan bumbu penyedap di akhir adonan.
    - Estimasi butir & porsi: 1 kg daging sapi + 200g tepung menghasilkan sekitar 70-80 butir ukuran sedang (~18-20g) atau 14-16 porsi mangkok (bertambah seiring rasio tepung).
@@ -403,16 +408,33 @@ PROMPT;
                 ."• **Hasilnya:** Protein miosin yang terjaga dingin akan mengikat air dan lemak secara sempurna, menghasilkan tekstur bakso yang kenyal alami ('kemripik') tanpa perlu obat pengenyal kimia berbahaya!";
         }
 
-        // 5. Topik Rasio Tepung Tapioka / Sagu / Cilok (Diprioritaskan sebelum cabang porsi '1 kg' agar 100% sinkron DB)
-        if (str_contains($q, 'tepung') || str_contains($q, 'tapioka') || str_contains($q, 'sagu') || str_contains($q, 'rasio') || str_contains($q, 'cilok')) {
+        // 5. Topik Rasio Tepung Tapioka / Sagu / Campur 2 Tepung / Cilok (Diprioritaskan sebelum cabang porsi '1 kg' agar 100% sinkron DB)
+        if (str_contains($q, 'tepung') || str_contains($q, 'tapioka') || str_contains($q, 'sagu') || str_contains($q, 'rasio') || str_contains($q, 'cilok') || str_contains($q, 'campur')) {
             $presets = RecipeFormula::orderedPresets();
 
-            return "⚖️ **Kaidah Rasio Tepung Tapioka BASOKU (Acuan per 1 kg Daging):**\n\n"
-                ."Tepung tapioka berfungsi sebagai pengikat adonan. Sesuaikan persentasenya dengan target selera Anda:\n\n"
+            return "⚖️ **Kaidah Rasio Tepung & Campuran 2 Tepung BASOKU (Acuan per 1 kg Daging):**\n\n"
+                ."Tepung berfungsi sebagai pengikat adonan. Di Kalkulator BASOKU, Anda bisa memilih **1 Jenis Tepung** maupun **Campur 2 Tepung** (mis. *Tapioka + Sagu* dengan pilihan rasio **1:1, 2:1, 1:2, atau 3:1**):\n\n"
                 ."1. **{$presets['enak']['name']} ({$presets['enak']['flour_pct']}):** {$presets['enak']['per_kg_example']} ({$presets['enak']['explicit_ratio']}). {$presets['enak']['description']}\n"
                 ."2. **{$presets['seimbang']['name']} ({$presets['seimbang']['flour_pct']}):** {$presets['seimbang']['per_kg_example']} ({$presets['seimbang']['explicit_ratio']}). {$presets['seimbang']['description']}\n"
                 ."3. **{$presets['ekonomis']['name']} ({$presets['ekonomis']['flour_pct']}):** {$presets['ekonomis']['per_kg_example']} ({$presets['ekonomis']['explicit_ratio']}). {$presets['ekonomis']['description']}\n"
                 .'4. **Kustom Bebas (10% – 450%):** Bebas atur sendiri dari bakso urat super daging sampai bakso aci / cilok daging.';
+        }
+
+        // 5b. Topik Bumbu Inti & Skip (Micin, Telur, Merica, Bawang, Garam)
+        if (str_contains($q, 'bumbu') || str_contains($q, 'micin') || str_contains($q, 'msg') || str_contains($q, 'skip') || str_contains($q, 'telur') || str_contains($q, 'merica')) {
+            $coreNames = RecipeFormula::orderedCoreSeasonings(Material::cachedAll())->pluck('name')->all();
+            $listText = $coreNames !== [] ? implode(', ', $coreNames) : 'Bawang Putih Kupas, Bawang Merah Goreng, Garam Kasar, Micin Sasa, Penyedap Masako, Merica Bubuk, Telur Ayam';
+
+            return "🧂 **Bumbu & Pengikat Racikan Umum BASOKU:**\n\n"
+                ."Di Langkah 6 Kalkulator, bumbu racikan umum otomatis masuk menyesuaikan berat daging & karakter resep: **{$listText}**.\n\n"
+                .'• **Bebas Skip 1-Klik:** Kalau tidak pakai micin, telur, atau sudah punya bawang di rumah, cukup klik chip bumbunya agar status menjadi **Skip** — biaya otomatis berkurang dan otomatis tertulis di catatan WhatsApp pesanan!';
+        }
+
+        // 5c. Topik Pelengkap Kuah & Mangkok (Mie Soun, Saos, Kecap, Seledri)
+        if (str_contains($q, 'soun') || str_contains($q, 'pelengkap') || str_contains($q, 'seledri') || str_contains($q, 'saos') || str_contains($q, 'sambal') || str_contains($q, 'kecap') || str_contains($q, 'kuah')) {
+            return "🍜 **Pelengkap Mangkok & Kuah Bakso di Kios BASOKU:**\n\n"
+                ."Selain bahan adonan giling, kios BASOKU menyediakan pelengkap penyajian seperti **Mie Soun Putih (Standar & Besar)**, **Saos Bakso / Sambal**, **Kecap Manis**, **Daun Seledri**, dan **Bawang Merah Goreng**.\n\n"
+                .'• **Cara Pesan:** Tambahkan langsung di **Langkah 8 (Bahan Tambahan & Pelengkap Kios)** pada Kalkulator, atau pilih mode **Beli Bahan Saja** (tanpa jasa selepan) jika hanya ingin belanja pelengkap kuah!';
         }
 
         // 6. Topik Estimasi Porsi & Jumlah Butir dari 1 kg

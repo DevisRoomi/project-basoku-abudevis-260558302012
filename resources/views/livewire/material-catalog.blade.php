@@ -29,7 +29,7 @@
 
             <div class="mt-5">
                 <a
-                    href="{{ request()->is('/') ? '#racikan-saya' : route('calculator') }}"
+                    href="{{ $embedded ? '#racikan-saya' : route('calculator') }}"
                     class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#B84E26] hover:bg-[#9E3F1C] text-white font-semibold text-xs sm:text-sm shadow-sm transition-all active:scale-[0.98]"
                 >
                     <span>Hitung &amp; Pesan di Kalkulator</span>
@@ -90,7 +90,7 @@
         </div>
 
         <!-- Grouped Categories Grid -->
-        <div class="space-y-16">
+        <div class="space-y-16 transition-opacity duration-200" wire:loading.class="opacity-60" wire:target="search,activeCategory,resetFilters">
             @forelse ($groupedMaterials as $category => $items)
                 @php
                     $catLower = strtolower($category);
@@ -241,8 +241,21 @@
 
                 </div>
             @empty
-                <div class="rounded-3xl border border-[#26221E]/10 bg-[#FAF7F2] p-12 text-center max-w-md mx-auto">
-                    <p class="text-sm text-[#5A534A]">Data bahan baku belum tersedia.</p>
+                <div class="rounded-3xl border border-[#26221E]/10 bg-[#FAF7F2] p-10 sm:p-12 text-center max-w-md mx-auto space-y-3">
+                    <p class="text-sm text-[#5A534A]">
+                        {{ trim($search) !== '' || $activeCategory !== 'all'
+                            ? 'Tidak ditemukan bahan baku yang cocok dengan pencarian atau kategori pilihan Anda.'
+                            : 'Data bahan baku belum tersedia.' }}
+                    </p>
+                    @if (trim($search) !== '' || $activeCategory !== 'all')
+                        <button
+                            type="button"
+                            wire:click="resetFilters"
+                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#2D4235] hover:bg-[#1F3025] text-white text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                            Tampilkan Semua Bahan
+                        </button>
+                    @endif
                 </div>
             @endforelse
         </div>
@@ -274,7 +287,7 @@
                         </div>
 
                         <a
-                            href="{{ request()->is('/') ? '#racikan-saya' : route('calculator') }}"
+                            href="{{ $embedded ? '#racikan-saya' : route('calculator') }}"
                             class="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-[#2D4235] hover:bg-[#1F3025] text-white font-semibold text-xs sm:text-sm shadow-md transition-all active:scale-[0.98]"
                         >
                             <span>Gunakan di Kalkulator</span>

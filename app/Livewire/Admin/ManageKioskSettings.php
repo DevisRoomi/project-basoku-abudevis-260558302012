@@ -54,7 +54,7 @@ class ManageKioskSettings extends Component
         $cleanedFee = str_replace(' ', '', trim($this->grinding_fee_per_kg));
         if (str_contains($cleanedFee, '.') && str_contains($cleanedFee, ',')) {
             $cleanedFee = str_replace(['.', ','], ['', '.'], $cleanedFee);
-        } elseif (preg_match('/^-?\d{1,3}(\.\d{3})+$/', $cleanedFee)) {
+        } elseif (preg_match('/^-?[1-9]\d{0,2}(\.\d{3})+$/', $cleanedFee)) {
             $cleanedFee = str_replace('.', '', $cleanedFee);
         } else {
             $cleanedFee = str_replace(',', '.', $cleanedFee);

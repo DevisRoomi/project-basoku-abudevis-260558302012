@@ -230,9 +230,10 @@
             role="dialog"
             aria-modal="true"
             aria-labelledby="recipe-modal-title"
-            x-data
+            x-data="{ backdropPointerDown: false }"
             x-init="window.basokuFocusFirst($el)"
-            @click.self="$wire.closeModal()"
+            @pointerdown="backdropPointerDown = ($event.target === $el)"
+            @click.self="if (backdropPointerDown) { $wire.closeModal(); } backdropPointerDown = false;"
             @keydown.tab="window.basokuTrapFocus($el, $event)"
             @keydown.escape.window="$wire.closeModal()"
             class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/60 backdrop-blur-sm animate-fade-in"
@@ -267,6 +268,7 @@
                         meatVal: @js((string) $meat_ratio),
                         flourVal: @js((string) $flour_ratio),
                         spiceVal: @js((string) $spice_ratio),
+                        coreSeasonings: @js($coreSeasoningsMeta),
                         parseDec(v) {
                             const n = parseFloat(String(v ?? '').replace(',', '.'));
                             return Number.isFinite(n) && n >= 0 ? n : 0;
@@ -275,6 +277,22 @@
                             const m = this.parseDec(this.meatVal);
                             const base = m > 0 ? m : 1;
                             return this.parseDec(val) / base;
+                        },
+                        spiceScale() {
+                            return Math.round((this.normRatio(this.spiceVal) / 0.05) * 1000000) / 1000000;
+                        },
+                        formatSeasoningAmount(item) {
+                            const scale = this.spiceScale();
+                            const dose = Number(item.dose_per_kg) || 0;
+                            if (scale <= 0 || dose <= 0) {
+                                return item.is_unit_based ? ('0 ' + item.unit_label) : '0g';
+                            }
+                            if (item.is_unit_based) {
+                                const qty = Math.max(1, Math.ceil(Math.round(dose * scale * 1000000) / 1000000));
+                                return qty + ' ' + item.unit_label;
+                            }
+                            const grams = Math.round(dose * scale * 10) / 10;
+                            return (Number.isInteger(grams) ? grams.toLocaleString('id-ID') : grams.toFixed(1).replace('.', ',')) + 'g';
                         },
                         setFlourPreset(v) {
                             this.flourVal = String(v);
@@ -397,28 +415,19 @@
                                 (<span x-text="Math.round(normRatio(flourVal) * 1000) / 10">{{ round((float) $flour_ratio * 100, 1) }}</span>%)
                             </span>
                         </div>
-                        <div class="text-[#5A534A] flex justify-between">
-                            <span>Bawang Putih (acuan 30g/kg @ 5%):</span>
-                            <span class="font-mono font-bold text-[#26221E]">
-                                <span x-text="(1000 * normRatio(spiceVal) * 0.6).toFixed(1)">{{ number_format(1000 * (float) $spice_ratio * 0.6, 1) }}</span> gram
-                            </span>
+                        <template x-for="item in coreSeasonings" :key="item.slug">
+                            <div class="text-[#5A534A] flex justify-between gap-2">
+                                <span x-text="item.name + ':'"></span>
+                                <span class="font-mono font-bold text-[#26221E] shrink-0" x-text="formatSeasoningAmount(item)"></span>
+                            </div>
+                        </template>
+                        <div x-show="coreSeasonings.length === 0" class="text-[#5A534A] italic">
+                            Tidak ada bumbu inti aktif di katalog bahan.
                         </div>
-                        <div class="text-[#5A534A] flex justify-between">
-                            <span>Garam Kasar (acuan 20g/kg @ 5%):</span>
-                            <span class="font-mono font-bold text-[#26221E]">
-                                <span x-text="(1000 * normRatio(spiceVal) * 0.4).toFixed(1)">{{ number_format(1000 * (float) $spice_ratio * 0.4, 1) }}</span> gram
-                            </span>
-                        </div>
-                        <div class="text-[#5A534A] flex justify-between">
-                            <span>Bawang Goreng (acuan 30g/kg @ 5%):</span>
-                            <span class="font-mono font-bold text-[#26221E]">
-                                <span x-text="((normRatio(spiceVal) / 0.05) * 30).toFixed(1)">{{ number_format(((float) $spice_ratio / 0.05) * 30, 1) }}</span> gram
-                            </span>
-                        </div>
-                        <div class="text-[#5A534A] flex justify-between">
-                            <span>Skala Bumbu Inti (Micin, Masako, Lada, Telur):</span>
+                        <div class="text-[#5A534A] flex justify-between pt-1 border-t border-black/5">
+                            <span>Skala Bumbu Inti (acuan 5% = 1,00&times;):</span>
                             <span class="font-mono font-bold text-[#2D4235]">
-                                <span x-text="(normRatio(spiceVal) / 0.05).toFixed(2)">{{ number_format((float) $spice_ratio / 0.05, 2) }}</span>&times;
+                                <span x-text="spiceScale().toFixed(2)">{{ number_format((float) $spice_ratio / 0.05, 2) }}</span>&times;
                             </span>
                         </div>
                     </div>

@@ -167,6 +167,7 @@
                                         wire:click="toggleAvailability({{ $material->id }})"
                                         wire:loading.attr="disabled"
                                         wire:target="toggleAvailability({{ $material->id }})"
+                                        aria-label="Ubah status ketersediaan {{ $material->name }}"
                                         title="Klik untuk ubah status ketersediaan"
                                         class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer transition-transform active:scale-95 whitespace-nowrap disabled:opacity-50 {{ $material->is_available ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100' : 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100' }}"
                                     >
@@ -183,6 +184,8 @@
                                             wire:click="toggleCoreStatus({{ $material->id }})"
                                             wire:loading.attr="disabled"
                                             wire:target="toggleCoreStatus({{ $material->id }})"
+                                            aria-pressed="{{ $material->isCoreMaterial() ? 'true' : 'false' }}"
+                                            aria-label="Ubah status bahan inti untuk {{ $material->name }}"
                                             title="{{ $material->isCoreMaterial() ? 'Berstatus Bahan Inti. Klik untuk ubah menjadi bahan tambahan biasa.' : 'Bahan tambahan biasa. Klik untuk jadikan Bahan Inti.' }}"
                                             class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-mono text-[10px] font-bold border transition-colors cursor-pointer disabled:opacity-50 {{ $material->isCoreMaterial() ? 'bg-emerald-50 hover:bg-amber-100 text-emerald-800 hover:text-amber-900 border-emerald-200 hover:border-amber-300' : 'bg-white hover:bg-emerald-50 text-[#161210]/60 hover:text-emerald-800 border-[#161210]/15 hover:border-emerald-200' }}"
                                         >
@@ -192,6 +195,7 @@
                                         <button
                                             type="button"
                                             wire:click="openEditModal({{ $material->id }})"
+                                            aria-label="Edit bahan {{ $material->name }}"
                                             class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FAF6F0] hover:bg-[#161210] hover:text-white text-[#161210] font-semibold text-xs border border-[#161210]/10 transition-colors cursor-pointer"
                                         >
                                             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -244,9 +248,10 @@
             role="dialog"
             aria-modal="true"
             aria-labelledby="material-modal-title"
-            x-data
+            x-data="{ backdropPointerDown: false }"
             x-init="window.basokuFocusFirst($el)"
-            @click.self="$wire.closeModal()"
+            @pointerdown="backdropPointerDown = ($event.target === $el)"
+            @click.self="if (backdropPointerDown) { $wire.closeModal(); } backdropPointerDown = false;"
             @keydown.tab="window.basokuTrapFocus($el, $event)"
             @keydown.escape.window="$wire.closeModal()"
         >
@@ -293,7 +298,7 @@
                             if (cleaned === '') return NaN;
                             if (cleaned.includes('.') && cleaned.includes(',')) {
                                 cleaned = cleaned.replace(/\./g, '').replace(',', '.');
-                            } else if (/^-?\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+                            } else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(cleaned)) {
                                 cleaned = cleaned.replace(/\./g, '');
                             } else {
                                 cleaned = cleaned.replace(',', '.');

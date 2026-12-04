@@ -35,9 +35,11 @@ class RecipeCalculator extends Component
     public int|float|string|null $budget = null;
 
     /** Pesan kesalahan jika anggaran tidak mencukupi standar minimum 500g */
+    #[Locked]
     public ?string $budgetError = null;
 
     /** Pesan peringatan jika bahan inti yang dipilih sedang habis di kios */
+    #[Locked]
     public ?string $availabilityError = null;
 
     /** Daftar harga & status ketersediaan bahan aktif dari database untuk tampilan UI */
@@ -72,6 +74,7 @@ class RecipeCalculator extends Component
     public string $flourBlendRatio = '1:1';
 
     /** Daftar slug bumbu/pengikat inti yang sengaja di-skip oleh pembeli (mis. tanpa micin) */
+    #[Locked]
     public array $skippedCoreSpices = [];
 
     /** Pratinjau live daftar bumbu inti untuk merender chip toggle 1-klik di Step 6 */
@@ -86,9 +89,11 @@ class RecipeCalculator extends Component
     public string $looseCategoryFilter = 'all';
 
     /** Status formula simulasi atau resmi dari kios */
+    #[Locked]
     public bool $isSimulation = true;
 
     /** Nama formula aktif */
+    #[Locked]
     public ?string $formulaName = null;
 
     /** Apakah menggunakan jasa selepan (penggilingan) */
@@ -135,12 +140,17 @@ class RecipeCalculator extends Component
     #[Locked]
     public ?string $confirmedTrackUrl = null;
 
+    /** Snapshot total harga saat modal checkout dibuka untuk mendeteksi perubahan harga admin di tengah checkout */
+    #[Locked]
+    public ?float $checkoutQuotedTotal = null;
+
     /** State modal simpan racikan ke laboratorium saya */
     public bool $showSaveModal = false;
 
     public string $recipeName = '';
 
     /** Bahan tambahan & bumbu pelengkap [material_id => qty] */
+    #[Locked]
     public array $extraItems = [];
 
     public function mount(): void
@@ -173,7 +183,7 @@ class RecipeCalculator extends Component
                     ? $saved->start_type
                     : 'start_from_zero';
                 $this->preference = in_array($saved->preference, $validPreferences, true)
-                    ? (in_array($saved->preference, ['bahan_saja', 'belanja_katalog'], true) ? 'kustom' : $saved->preference)
+                    ? (in_array($saved->preference, ['urat', 'bahan_saja', 'belanja_katalog'], true) ? 'kustom' : $saved->preference)
                     : 'seimbang';
                 $this->meatWeight = $this->startType === 'ingredients_only'
                     ? 0
@@ -202,7 +212,8 @@ class RecipeCalculator extends Component
             $this->customFlourRatio = isset($draft['customFlourRatio']) && is_numeric($draft['customFlourRatio']) ? max(10, min(450, (int) $draft['customFlourRatio'])) : $this->customFlourRatio;
             $this->useGrinding = (bool) ($draft['useGrinding'] ?? $this->useGrinding);
             if (is_array($draft['skippedCoreSpices'] ?? null)) {
-                $this->skippedCoreSpices = array_values(array_filter(array_map('strval', $draft['skippedCoreSpices'])));
+                $scalarDraftSkipped = array_filter($draft['skippedCoreSpices'], static fn (mixed $v): bool => is_scalar($v));
+                $this->skippedCoreSpices = array_values(array_filter(array_map('strval', $scalarDraftSkipped)));
             }
             if (is_array($draft['extraItems'] ?? null)) {
                 $this->extraItems = $draft['extraItems'];
@@ -410,7 +421,8 @@ class RecipeCalculator extends Component
                     $this->flourBlendRatio = $meta['flour_blend_ratio'];
                 }
                 if (is_array($meta['skipped_core_spices'] ?? null)) {
-                    $this->skippedCoreSpices = array_values(array_filter(array_map('strval', $meta['skipped_core_spices'])));
+                    $scalarMetaSkipped = array_filter($meta['skipped_core_spices'], static fn (mixed $v): bool => is_scalar($v));
+                    $this->skippedCoreSpices = array_values(array_filter(array_map('strval', $scalarMetaSkipped)));
                 }
                 $metaRestored = true;
             }
@@ -495,6 +507,19 @@ class RecipeCalculator extends Component
         }
 
         if (! empty($restoredExtras)) {
+            // Untuk resep legacy tanpa recipe_meta v2 pada mode racikan daging, hindari duplikasi bumbu ekstra dengan men-skip slug inti-nya sambil mempertahankan qty asli
+            if (! $metaRestored && $this->startType !== 'ingredients_only') {
+                $coreSeasoningsById = RecipeFormula::orderedCoreSeasonings(Material::cachedAll())->keyBy('id');
+                $autoSkipSlugs = [];
+                foreach (array_keys($restoredExtras) as $extraMatId) {
+                    if ($coreSeasoningsById->has($extraMatId)) {
+                        $autoSkipSlugs[] = (string) $coreSeasoningsById->get($extraMatId)->slug;
+                    }
+                }
+                if ($autoSkipSlugs !== []) {
+                    $this->skippedCoreSpices = array_values(array_unique(array_merge($this->skippedCoreSpices, $autoSkipSlugs)));
+                }
+            }
             $this->extraItems = $restoredExtras;
         }
     }
@@ -597,6 +622,10 @@ class RecipeCalculator extends Component
 
     public function incrementExtra(int $materialId): void
     {
+        if ($materialId <= 0) {
+            return;
+        }
+
         $current = (int) ($this->extraItems[$materialId] ?? 0);
         $this->extraItems[$materialId] = min(100, max(0, $current) + 1);
         $this->calculateEstimation();
@@ -775,6 +804,7 @@ class RecipeCalculator extends Component
             $coreMaterials = RecipeFormula::orderedCoreSeasonings($allMaterials);
 
             foreach ($coreMaterials as $mat) {
+                $fallbackCoreWeight = $mat->isUnitBased() ? 1.0 : 100.0;
                 $specs[] = [
                     'slug' => (string) $mat->slug,
                     'material' => $mat,
@@ -782,8 +812,8 @@ class RecipeCalculator extends Component
                     'name' => (string) $mat->name,
                     'selling_mode' => (string) ($mat->selling_mode ?? 'kemasan'),
                     'dose_per_kg' => $mat->effectiveCoreDosePerKg(),
-                    'pkg_weight' => $mat->effectivePackageWeight($mat->isUnitBased() ? 1.0 : 100.0),
-                    'pkg_price' => $mat->effectivePackagePrice(),
+                    'pkg_weight' => $mat->effectivePackageWeight($fallbackCoreWeight),
+                    'pkg_price' => $mat->effectivePackagePrice($fallbackCoreWeight),
                     'pkg_unit' => $mat->effectivePackageUnit(),
                     'price_per_gram' => $mat->effectivePricePerGram(),
                     'is_available' => (bool) $mat->is_available,
@@ -836,7 +866,7 @@ class RecipeCalculator extends Component
         $pricePerGram = $flourMaterial ? $flourMaterial->effectivePricePerGram() : $fallbackPricePerGram;
         $isLoose = $flourMaterial ? $flourMaterial->isLoose() : false;
         $pkgWeight = $flourMaterial ? $flourMaterial->effectivePackageWeight($fallbackWeight) : $fallbackWeight;
-        $pkgPrice = $flourMaterial ? $flourMaterial->effectivePackagePrice() : $fallbackPkgPrice;
+        $pkgPrice = $flourMaterial ? $flourMaterial->effectivePackagePrice($fallbackWeight) : $fallbackPkgPrice;
         $pkgUnit = $flourMaterial ? $flourMaterial->effectivePackageUnit() : 'Pack';
 
         $propCost = round($gramsNeeded * $pricePerGram, 2);
@@ -916,7 +946,7 @@ class RecipeCalculator extends Component
         }
 
         $pkgWeight = $flourMaterial ? $flourMaterial->effectivePackageWeight($fallbackWeight) : $fallbackWeight;
-        $pkgPrice = $flourMaterial ? $flourMaterial->effectivePackagePrice() : $fallbackPkgPrice;
+        $pkgPrice = $flourMaterial ? $flourMaterial->effectivePackagePrice($fallbackWeight) : $fallbackPkgPrice;
 
         return round((int) max(1, ceil(round($gramsNeeded / $pkgWeight, 6))) * $pkgPrice, 2);
     }
@@ -1168,19 +1198,20 @@ class RecipeCalculator extends Component
 
         $hasCatalogRecords = $allMaterials->isNotEmpty();
 
-        $findMaterial = fn (string $slug, string $keyword): ?Material => $allMaterials->firstWhere('slug', $slug)
+        $findMaterial = fn (string $slug, string $keyword, string $category): ?Material => $allMaterials->firstWhere('slug', $slug)
             ?? $allMaterials->first(
-                fn (Material $m) => str_contains(strtolower($m->name), strtolower($keyword))
+                fn (Material $m) => strtolower((string) $m->category) === $category
+                    && str_contains(strtolower((string) $m->name), strtolower($keyword))
             );
 
-        $beefMaterial = $findMaterial('daging-sapi', 'Daging Sapi');
-        $chickenMaterial = $findMaterial('daging-ayam', 'Daging Ayam');
-        $tapiokaMaterial = $findMaterial('tepung-tapioka', 'Tapioka');
-        $probaksoMaterial = $findMaterial('tepung-probakso', 'ProBakso');
-        $saguMaterial = $findMaterial('tepung-sagu', 'Sagu');
-        $teriguMaterial = $findMaterial('tepung-terigu', 'Terigu');
-        $garlicMaterial = $findMaterial('bawang-putih-kupas', 'Bawang Putih');
-        $saltMaterial = $findMaterial('garam-kasar', 'Garam');
+        $beefMaterial = $findMaterial('daging-sapi', 'Daging Sapi', 'daging');
+        $chickenMaterial = $findMaterial('daging-ayam', 'Daging Ayam', 'daging');
+        $tapiokaMaterial = $findMaterial('tepung-tapioka', 'Tapioka', 'tepung');
+        $probaksoMaterial = $findMaterial('tepung-probakso', 'ProBakso', 'tepung');
+        $saguMaterial = $findMaterial('tepung-sagu', 'Sagu', 'tepung');
+        $teriguMaterial = $findMaterial('tepung-terigu', 'Terigu', 'tepung');
+        $garlicMaterial = $findMaterial('bawang-putih-kupas', 'Bawang Putih', 'bumbu');
+        $saltMaterial = $findMaterial('garam-kasar', 'Garam', 'bumbu');
 
         $flourMaterialsMap = [
             'tapioka' => $tapiokaMaterial,
@@ -1191,8 +1222,9 @@ class RecipeCalculator extends Component
 
         $coreSeasoningSpecs = $this->resolveCoreSeasoningSpecs($allMaterials, $hasCatalogRecords);
         $validCoreSlugs = array_column($coreSeasoningSpecs, 'slug');
+        $scalarSkipped = array_filter($this->skippedCoreSpices, static fn (mixed $v): bool => is_scalar($v));
         $this->skippedCoreSpices = array_values(array_intersect(
-            array_values(array_unique(array_map('strval', $this->skippedCoreSpices))),
+            array_values(array_unique(array_map('strval', $scalarSkipped))),
             $validCoreSlugs
         ));
         $skippedLookup = array_flip($this->skippedCoreSpices);
@@ -1223,26 +1255,26 @@ class RecipeCalculator extends Component
             'chicken_per_kg' => $chickenMaterial ? round($chickenMaterial->effectivePricePerGram() * 1000.0, 2) : 40000.0,
             'chicken_available' => $isAvailable($chickenMaterial),
             'tapioka_weight' => $tapiokaMaterial ? $tapiokaMaterial->effectivePackageWeight(500.0) : 500.0,
-            'tapioka_price' => $tapiokaMaterial ? $tapiokaMaterial->effectivePackagePrice() : 9000.0,
+            'tapioka_price' => $tapiokaMaterial ? $tapiokaMaterial->effectivePackagePrice(500.0) : 9000.0,
             'tapioka_unit' => $tapiokaMaterial ? $tapiokaMaterial->effectivePackageUnit() : 'Pack',
             'tapioka_available' => $isAvailable($tapiokaMaterial),
             'probakso_weight' => $probaksoMaterial ? $probaksoMaterial->effectivePackageWeight(250.0) : 250.0,
-            'probakso_price' => $probaksoMaterial ? $probaksoMaterial->effectivePackagePrice() : 10000.0,
+            'probakso_price' => $probaksoMaterial ? $probaksoMaterial->effectivePackagePrice(250.0) : 10000.0,
             'probakso_unit' => $probaksoMaterial ? $probaksoMaterial->effectivePackageUnit() : 'Pack',
             'probakso_available' => $isAvailable($probaksoMaterial),
             'sagu_weight' => $saguMaterial ? $saguMaterial->effectivePackageWeight(250.0) : 250.0,
-            'sagu_price' => $saguMaterial ? $saguMaterial->effectivePackagePrice() : 6000.0,
+            'sagu_price' => $saguMaterial ? $saguMaterial->effectivePackagePrice(250.0) : 6000.0,
             'sagu_unit' => $saguMaterial ? $saguMaterial->effectivePackageUnit() : 'Pack',
             'sagu_available' => $isAvailable($saguMaterial),
             'terigu_weight' => $teriguMaterial ? $teriguMaterial->effectivePackageWeight(500.0) : 500.0,
-            'terigu_price' => $teriguMaterial ? $teriguMaterial->effectivePackagePrice() : 6000.0,
+            'terigu_price' => $teriguMaterial ? $teriguMaterial->effectivePackagePrice(500.0) : 6000.0,
             'terigu_unit' => $teriguMaterial ? $teriguMaterial->effectivePackageUnit() : 'Pack',
             'terigu_available' => $isAvailable($teriguMaterial),
             'garlic_weight' => $garlicMaterial ? $garlicMaterial->effectivePackageWeight(100.0) : 100.0,
-            'garlic_price' => $garlicMaterial ? $garlicMaterial->effectivePackagePrice() : 4000.0,
+            'garlic_price' => $garlicMaterial ? $garlicMaterial->effectivePackagePrice(100.0) : 4000.0,
             'garlic_available' => $isAvailable($garlicMaterial),
             'salt_weight' => $saltMaterial ? $saltMaterial->effectivePackageWeight(250.0) : 250.0,
-            'salt_price' => $saltMaterial ? $saltMaterial->effectivePackagePrice() : 1500.0,
+            'salt_price' => $saltMaterial ? $saltMaterial->effectivePackagePrice(250.0) : 1500.0,
             'salt_available' => $isAvailable($saltMaterial),
         ];
 
@@ -1325,7 +1357,8 @@ class RecipeCalculator extends Component
             $grindingRate,
         ): float {
             $mNeeded = round($candidateWeight * $meatRatio, 4);
-            $fNeeded = round($candidateWeight * $flourRatio, 4);
+            // Bulatkan total tepung ke gram bulat agar pembagian campuran 2 tepung monoton penuh & bebas 'pack hantu' akibat pecahan 0,2-0,4g
+            $fNeeded = (float) round($candidateWeight * $flourRatio);
 
             $mCost = $isOwnMeat ? 0.0 : round($mNeeded * $meatPricePerGram, 2);
 
@@ -1333,7 +1366,7 @@ class RecipeCalculator extends Component
                 $fCost = 0.0;
             } elseif ($isBlendFlour) {
                 $primaryGrams = (float) round($fNeeded * ($blendPart1 / ($blendPart1 + $blendPart2)));
-                $secondaryGrams = max(0.0, round($fNeeded - $primaryGrams, 4));
+                $secondaryGrams = max(0.0, $fNeeded - $primaryGrams);
                 $fCost = $this->simulateFlourMarketCost($this->flourType, $primaryFlourMaterial, $primaryGrams)
                     + $this->simulateFlourMarketCost($this->secondaryFlourType, $secondaryFlourMaterial, $secondaryGrams);
             } else {
@@ -1400,7 +1433,7 @@ class RecipeCalculator extends Component
         }
 
         $meatNeeded = round($weight * $meatRatio, 4);
-        $flourNeeded = round($weight * $flourRatio, 4);
+        $flourNeeded = (float) round($weight * $flourRatio);
 
         $meatPropCost = round($meatNeeded * $meatPricePerGram, 2);
         $meatMarketCost = $isOwnMeat ? 0.0 : $meatPropCost;
@@ -1410,7 +1443,7 @@ class RecipeCalculator extends Component
         // 1. Daging Utama (menyimpan recipe_meta v2 untuk pemulihan akurat SavedRecipe)
         $items[] = [
             'material_id' => $meatMaterial?->id,
-            'name' => $this->meatType === 'sapi' ? 'Daging Sapi' : 'Daging Ayam',
+            'name' => $meatMaterial?->name ?? ($this->meatType === 'sapi' ? 'Daging Sapi' : 'Daging Ayam'),
             'weight' => $meatNeeded,
             'unit' => 'gram',
             'price_per_gram' => $meatPricePerGram,
@@ -1436,7 +1469,7 @@ class RecipeCalculator extends Component
         if ($flourNeeded > 0.0) {
             if ($isBlendFlour) {
                 $primaryGrams = (float) round($flourNeeded * ($blendPart1 / ($blendPart1 + $blendPart2)));
-                $secondaryGrams = max(0.0, round($flourNeeded - $primaryGrams, 4));
+                $secondaryGrams = max(0.0, $flourNeeded - $primaryGrams);
 
                 if ($primaryGrams > 0.0) {
                     $primaryLine = $this->buildFlourBreakdownItem($this->flourType, $primaryFlourMaterial, $primaryGrams);
@@ -1637,6 +1670,7 @@ class RecipeCalculator extends Component
             }
             $this->resetConfirmedOrder();
             $this->resetErrorBag();
+            $this->checkoutQuotedTotal = $this->totalMarketCost;
             $this->showCheckoutModal = true;
         }
     }
@@ -1647,6 +1681,7 @@ class RecipeCalculator extends Component
     public function closeCheckout(): void
     {
         $this->showCheckoutModal = false;
+        $this->checkoutQuotedTotal = null;
         $this->resetConfirmedOrder();
         $this->resetErrorBag();
     }
@@ -1728,6 +1763,17 @@ class RecipeCalculator extends Component
             return;
         }
 
+        // Konfirmasi ulang ke pembeli jika admin baru saja mengubah harga bahan saat modal checkout terbuka
+        if ($this->checkoutQuotedTotal !== null && abs($this->totalMarketCost - $this->checkoutQuotedTotal) >= 1.0) {
+            $this->checkoutQuotedTotal = $this->totalMarketCost;
+            $this->addError(
+                'calculation',
+                'Harga bahan di kios baru saja diperbarui menjadi Rp '.number_format($this->totalMarketCost, 0, ',', '.').'. Silakan periksa ulang total terbaru lalu tekan tombol simpan sekali lagi.'
+            );
+
+            return;
+        }
+
         $effectiveWeight = $this->startType === 'ingredients_only'
             ? 0
             : max(500, min(50000, (int) round($this->parseNumericInput($this->meatWeight, 500.0))));
@@ -1751,6 +1797,8 @@ class RecipeCalculator extends Component
                 'status' => 'pending',
             ]);
 
+            $now = now();
+            $itemRows = [];
             foreach ($this->breakdown as $item) {
                 $isPackItem = ! empty($item['is_extra']) || isset($item['qty']);
                 $isPackagedCore = ! empty($item['is_packaged_core']) && ! empty($item['packs_needed']);
@@ -1758,15 +1806,15 @@ class RecipeCalculator extends Component
 
                 if ($isPackagedCore) {
                     $usageGrams = (int) round((float) ($item['weight'] ?? 0));
-                    $materialName = $usageGrams > 0
-                        ? $item['name'].' (pakai '.number_format($usageGrams, 0, ',', '.').'g)'
-                        : $item['name'];
+                    $suffix = $usageGrams > 0 ? ' (pakai '.number_format($usageGrams, 0, ',', '.').'g)' : '';
+                    $baseMaxLen = max(1, 150 - mb_strlen($suffix));
+                    $materialName = mb_substr((string) $item['name'], 0, $baseMaxLen).$suffix;
                     $quantity = (float) $item['packs_needed'];
                     $unit = (string) ($item['package_unit'] ?? 'Pack');
                     $unitPrice = (float) ($item['package_price'] ?? 0.0);
                     $subtotal = (float) ($item['market_cost'] ?? round($quantity * $unitPrice, 2));
                 } else {
-                    $materialName = $item['name'];
+                    $materialName = (string) $item['name'];
                     $quantity = $isPackItem ? (float) $item['qty'] : (float) $item['weight'];
                     $unit = $isPackItem ? (string) ($item['unit'] ?? 'Pack') : (string) ($item['unit'] ?? 'gram');
                     $unitPrice = $isOwnMeatItem
@@ -1779,15 +1827,21 @@ class RecipeCalculator extends Component
                         : (float) ($item['market_cost'] ?? $item['cost'] ?? $item['proportional_cost'] ?? 0.0);
                 }
 
-                OrderItem::create([
+                $itemRows[] = [
                     'order_id' => $order->id,
                     'material_id' => $item['material_id'] ?? null,
-                    'material_name' => $materialName,
+                    'material_name' => mb_substr($materialName, 0, 150),
                     'quantity' => $quantity,
-                    'unit' => $unit,
+                    'unit' => mb_substr($unit, 0, 30),
                     'unit_price' => $unitPrice,
                     'subtotal' => $subtotal,
-                ]);
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+
+            if ($itemRows !== []) {
+                OrderItem::insert($itemRows);
             }
 
             return $order;

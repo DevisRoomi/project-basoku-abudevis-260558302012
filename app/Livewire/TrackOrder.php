@@ -79,16 +79,18 @@ class TrackOrder extends Component
             return;
         }
 
-        // 1. Utamakan pencarian menggunakan tracking_code acak non-berurutan
+        // 1. Utamakan pencarian menggunakan tracking_code acak non-berurutan (tanpa eager-load duplikat; orderItems dimuat di render())
         $candidateCode = str_starts_with($normalizedCode, 'BSK-') ? $normalizedCode : 'BSK-'.$normalizedCode;
-        $order = Order::with('orderItems')
+        $order = Order::query()
+            ->select(['id', 'customer_phone', 'tracking_code'])
             ->where('tracking_code', $candidateCode)
             ->first();
 
         // 2. Fallback khusus data legacy lama yang belum memiliki tracking_code (mencegah enumerasi ID pada pesanan baru)
         if (! $order && preg_match('/^(?:BSK-)?0*([1-9][0-9]*)$/', $normalizedCode, $matches) === 1) {
             $legacyId = (int) $matches[1];
-            $order = Order::with('orderItems')
+            $order = Order::query()
+                ->select(['id', 'customer_phone', 'tracking_code'])
                 ->whereNull('tracking_code')
                 ->find($legacyId);
         }

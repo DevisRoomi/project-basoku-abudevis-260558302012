@@ -4,15 +4,26 @@ namespace App\Livewire;
 
 use App\Models\Material;
 use Illuminate\Support\Facades\Log;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class MaterialCatalog extends Component
 {
+    /** Apakah papan harga disematkan di Beranda (menjaga CTA tetap mengarah ke #racikan-saya saat filter Livewire) */
+    #[Locked]
+    public bool $embedded = false;
+
     /** Filter pencarian nama bahan */
     public string $search = '';
 
     /** Filter kategori bahan aktif ('all', 'daging', 'tepung', 'bumbu', 'pelengkap') */
     public string $activeCategory = 'all';
+
+    public function resetFilters(): void
+    {
+        $this->search = '';
+        $this->activeCategory = 'all';
+    }
 
     public function render()
     {

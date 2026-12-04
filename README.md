@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Laravel-13.x-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel 13">
   <img src="https://img.shields.io/badge/Livewire-4.x-FB70A9?style=for-the-badge&logo=livewire&logoColor=white" alt="Livewire 4">
   <img src="https://img.shields.io/badge/Tailwind%20CSS-4.x-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
-  <img src="https://img.shields.io/badge/PHPUnit-168%20Tests%20Pass-15803D?style=for-the-badge" alt="PHPUnit 168 Tests">
+  <img src="https://img.shields.io/badge/PHPUnit-178%20Tests%20Pass-15803D?style=for-the-badge" alt="PHPUnit 178 Tests">
 </p>
 
 ---
@@ -34,9 +34,11 @@ Aplikasi ini menyelesaikan masalah umum saat berbelanja bahan bakso di pasar: ke
 
 ### 1. Pelanggan & Publik
 - **Kalkulator Racikan & Checkout 1 Pintu (`/kalkulator` & Beranda):**
-  - **Mulai dari Nol:** Hitung berdasarkan **Berat Daging** (timbangan interaktif 500g–50kg) atau **Sesuaikan Anggaran** (*binary search* terhadap total uang belanja pasar riil agar checkout tidak pernah melampaui anggaran).
+  - **Default Praktis 1 kg & Seimbang:** Langsung siap pakai dengan acuan 1.000g daging, rasio 1:1 (*Seimbang*), serta mode **Campur 2 Tepung** (default *Tapioka + Sagu 1:1*, mendukung rasio `1:1`, `2:1`, `1:2`, `3:1` dengan auto-swap maupun *1 Jenis Tepung*).
+  - **Mulai dari Nol:** Hitung berdasarkan **Berat Daging** (timbangan interaktif 500g–50kg) atau **Sesuaikan Anggaran** (*binary search* monoton terhadap total uang belanja pasar riil agar checkout tidak pernah melampaui anggaran).
   - **Bawa Daging Sendiri:** Masukkan jenis & berat daging bawaan dari rumah untuk menghitung kebutuhan tepung, bumbu, pelengkap, dan ongkos selepan saja.
-  - **Beli Bahan Saja:** Pilih bebas seluruh kategori bahan kios (daging per kg, tepung, bumbu, telur, dan pelengkap) tanpa jasa giling.
+  - **7 Bumbu & Pengikat Racikan Umum (Skip 1-Klik):** Otomatis masuk mengikuti skala berat daging & karakter rasa, bisa di-skip per item (mis. tanpa micin/telur) dan otomatis tercetak di catatan WhatsApp.
+  - **Beli Bahan Saja & Pelengkap Mangkok:** Pilih bebas seluruh kategori bahan kios termasuk pelengkap kuah (*Mie Soun*, *Saos Bakso*, *Kecap Manis*, *Daun Seledri*) tanpa jasa giling, dilengkapi pintasan pasca-checkout `+ Belanja Pelengkap Lagi`.
   - **Preset Formula & Rasio Kustom (10%–450%):** Mendukung preset resmi kios (*Enak*, *Seimbang*, *Ekonomis*) maupun rasio kustom bebas hingga adonan bakso aci/cilok, lengkap dengan **2 estimasi biaya transparan** (*Biaya Bahan Terpakai* vs *Uang Belanja Pasar*).
 - **Papan Daftar Harga Transparan (`/daftar-harga`):** Referensi harga bahan pasar *real-time* dari database dilengkapi pencarian live, filter kategori, label mode jual (*Timbang Bebas*, *Kemasan Utuh*, *Eceran Satuan*), dan informasi tarif jasa selepan.
 - **Pelacakan Pesanan Mandiri (`/lacak-pesanan`):** Lacak status antrean penggilingan tanpa login menggunakan kode pelacakan acak non-sekuensial (`#BSK-XXXXXX`) + verifikasi nomor WhatsApp, serta pembatalan mandiri untuk pesanan tamu berstatus *Menunggu*.
@@ -47,7 +49,7 @@ Aplikasi ini menyelesaikan masalah umum saat berbelanja bahan bakso di pasar: ke
 
 ### 2. Panel Manajemen Admin (`/admin/*`)
 - **Dashboard Analitik (`/admin/dashboard`):** Ringkasan omzet tervalidasi, distribusi status pesanan, preferensi racikan terpopuler, dan grafik **Chart.js** (dibundel lokal lewat Vite tanpa CDN eksternal) untuk tren 6 bulan terakhir.
-- **Kelola Harga & Stok Bahan (`/admin/bahan`):** Tambah, ubah harga/kemasan/mode jual, hapus bahan non-inti, serta toggle ketersediaan stok yang langsung tersinkronisasi ke halaman publik.
+- **Kelola Harga, Bahan Inti & Stok (`/admin/bahan`):** Tambah/ubah harga, kemasan, mode jual, toggle status **Inti/Biasa** (`is_core`), atur takaran acuan per 1 kg daging & keterangan inti opsional (`core_note`), toggle ketersediaan stok, serta arsip/hapus bahan (`SoftDeletes`) yang langsung tersinkronisasi ke halaman publik tanpa merusak laporan CSV historis.
 - **Konfigurasi Formula Resep (`/admin/resep`):** Atur rasio daging–tepung–bumbu resmi kios, status *Resmi* vs *Simulasi*, atau pulihkan ke standar bawaan.
 - **Manajemen Pesanan & Ekspor CSV (`/admin/pesanan`):** Filter status, ubah status pesanan secara transparan & atomik (`DB::transaction` + `lockForUpdate`), detail struk & cetak struk thermal, tombol WhatsApp pelanggan, serta ekspor rekap CSV anti-*formula injection*.
 - **Pengaturan Operasional Kios (`/admin/pengaturan-kios`):** Atur nomor WhatsApp resmi kios, tarif jasa selepan per kg, serta jam buka–tutup operasional WIB secara dinamis.
@@ -65,7 +67,7 @@ Aplikasi ini menyelesaikan masalah umum saat berbelanja bahan bakso di pasar: ke
 | **Visualisasi Grafik** | Chart.js | `chart.js ^4.6.2` (di-bundle lokal khusus layout Admin) |
 | **Integrasi AI** | Google Gemini API | `gemini-2.5-flash` + fallback lokal otomatis |
 | **Database** | MySQL / MariaDB / SQLite | Mendukung MySQL/MariaDB produksi & SQLite WAL lokal |
-| **Testing & Kualitas Kode** | PHPUnit & Laravel Pint | PHPUnit `^12.5`, Pint `^1.27` (168 tests, 943 assertions) |
+| **Testing & Kualitas Kode** | PHPUnit & Laravel Pint | PHPUnit `^12.5`, Pint `^1.27` (178 tests, 1.081 assertions) |
 
 ---
 
@@ -201,7 +203,7 @@ php artisan test
 │   ├── css/ & js/              # Tailwind CSS v4, app.js, dan admin-charts.js (Chart.js lokal)
 │   └── views/                  # Blade layouts, components & Livewire views
 ├── routes/                     # web.php, auth.php, user.php, admin.php
-└── tests/Feature/              # 168 automated tests (943 assertions)
+└── tests/Feature/              # 178 automated tests (1.081 assertions)
 ```
 
 ---

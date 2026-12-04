@@ -199,11 +199,11 @@ class ManageOrders extends Component
                 'Jadwal Pickup (WIB)',
             ]);
 
-            $materialsById = Material::cachedAll()->keyBy('id');
+            $materialsById = Material::withTrashed()->get()->keyBy('id');
             $query = Order::query()->with('orderItems');
 
             if ($statusFilter !== 'all') {
-                $query->whereIn('status', Order::aliasesFor($statusFilter));
+                $query->where('status', Order::normalizeStatus($statusFilter));
             }
 
             foreach ($query->lazyByIdDesc(200) as $order) {
@@ -312,7 +312,7 @@ class ManageOrders extends Component
         $query = Order::query()->with('user:id')->orderBy('created_at', 'desc');
 
         if ($this->statusFilter !== 'all') {
-            $query->whereIn('status', Order::aliasesFor($this->statusFilter));
+            $query->where('status', Order::normalizeStatus($this->statusFilter));
         }
 
         $orders = (clone $query)->paginate(15);

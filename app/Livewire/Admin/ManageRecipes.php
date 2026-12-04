@@ -193,6 +193,7 @@ class ManageRecipes extends Component
         return view('livewire.admin.manage-recipes', [
             'formulas' => $formulas,
             'materials' => $materials,
+            'coreSeasoningsMeta' => RecipeFormula::coreSeasoningsMeta($materials),
         ]);
     }
 }

@@ -161,7 +161,9 @@
                     <div class="bg-white rounded-2xl border border-[#26221E]/10 divide-y divide-[#26221E]/10 overflow-hidden">
                         @foreach ($order->orderItems as $item)
                             @php
-                                $isOwnMeatTrack = $order->isOwnMeat() && (float) $item->subtotal <= 0;
+                                $isOwnMeatTrack = $order->isOwnMeat()
+                                    && (float) $item->subtotal <= 0
+                                    && str_contains(strtolower((string) $item->material_name), 'daging');
                             @endphp
                             <div wire:key="track-item-{{ $item->id }}" class="px-4 py-3 flex items-center justify-between text-xs">
                                 <div>

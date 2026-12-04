@@ -44,7 +44,7 @@
         </div>
 
         <div class="motion-reveal">
-            <livewire:material-catalog />
+            <livewire:material-catalog :embedded="true" />
         </div>
 
         <!-- ═══════════════════════════════════════════════════════════════ -->
