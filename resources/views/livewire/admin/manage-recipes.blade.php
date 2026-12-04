@@ -232,6 +232,7 @@
             aria-labelledby="recipe-modal-title"
             x-data
             x-init="window.basokuFocusFirst($el)"
+            @click.self="$wire.closeModal()"
             @keydown.tab="window.basokuTrapFocus($el, $event)"
             @keydown.escape.window="$wire.closeModal()"
             class="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto bg-black/60 backdrop-blur-sm animate-fade-in"

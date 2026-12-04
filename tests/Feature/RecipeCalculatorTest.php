@@ -24,11 +24,11 @@ class RecipeCalculatorTest extends TestCase
         $this->seed(MaterialSeeder::class);
     }
 
-    public function test_calculator_renders_initial_state_with_simulation_formula(): void
+    public function test_calculator_renders_initial_state_with_default_seimbang_one_kg_and_supports_simulation_kustom(): void
     {
         Livewire::test(RecipeCalculator::class)
-            ->assertSet('preference', 'kustom')
-            ->assertSet('customFlourRatio', 20)
+            ->assertSet('meatWeight', 1000)
+            ->assertSet('preference', 'seimbang')
             ->assertSet('flourMode', 'blend')
             ->assertSet('flourType', 'tapioka')
             ->assertSet('secondaryFlourType', 'sagu')
@@ -37,12 +37,12 @@ class RecipeCalculatorTest extends TestCase
             ->assertSee('Sesuaikan Anggaran')
             ->assertSee('Mulai dari Nol')
             ->assertSee('Sapi')
-            ->assertSee('500 g')
+            ->assertSee('1 kg')
             ->assertSee('Campur 2 Tepung')
             ->assertSee('Kustom Bebas')
             ->assertSee('Seimbang')
             ->assertSee('Pakai Jasa')
-            ->assertSee('SIMULASI: Formula resep dan takaran kemasan sedang menunggu konfirmasi toko.')
+            ->assertSee('RESMI: Formula resep terverifikasi langsung oleh kios selepan BASOKU.')
             ->assertSee('Daging Sapi')
             ->assertSee('Tepung Tapioka')
             ->assertSee('Tepung Sagu')
@@ -55,23 +55,30 @@ class RecipeCalculatorTest extends TestCase
             ->assertSee('Telur Ayam')
             ->assertSee('Jasa Selepan Pasar')
             ->assertSee('Biaya Bahan Terpakai')
-            ->assertSee('Uang Belanja Pasar');
+            ->assertSee('Uang Belanja Pasar')
+            ->set('preference', 'kustom')
+            ->assertSee('SIMULASI: Formula resep dan takaran kemasan sedang menunggu konfirmasi toko.');
     }
 
     public function test_scaling_meat_weight_updates_breakdown_and_totals(): void
     {
-        // 500g Sapi (70k) + Tapioka 50g (900) + Sagu 50g (1.2k) + 7 bumbu (6.860) + Selepan (7.5k) = 86.460
-        $component500 = Livewire::test(RecipeCalculator::class)
-            ->assertSet('totalProportionalCost', 86460.0)
-            ->assertSet('totalMarketCost', 100500.0);
+        // Default 1 kg Sapi Seimbang (1:1 campur Tapioka 500g + Sagu 500g + 7 bumbu skala 1.6x + Selepan)
+        $component = Livewire::test(RecipeCalculator::class)
+            ->assertSet('meatWeight', 1000)
+            ->assertSet('totalProportionalCost', 192952.0)
+            ->assertSet('totalMarketCost', 193500.0);
 
-        // 1000g Sapi (140k) + Tapioka 100g (1.8k) + Sagu 100g (2.4k) + 7 bumbu (9.220, pasar 10k) + Selepan (15k) = 168.420 (pasar 180k)
-        $component500->set('meatWeight', 1000)
+        // Ubah ke Enak 500g -> 86.460 prop / 100.500 pasar; lalu Enak 1 kg -> 168.420 prop / 180.000 pasar
+        $component->set('preference', 'enak')
+            ->set('meatWeight', 500)
+            ->assertSet('totalProportionalCost', 86460.0)
+            ->assertSet('totalMarketCost', 100500.0)
+            ->set('meatWeight', 1000)
             ->assertSet('totalProportionalCost', 168420.0)
             ->assertSet('totalMarketCost', 180000.0);
 
         // Pastikan Bawang Merah Goreng 30g/kg tepat Rp 2.500 tunai los pasar
-        $friedOnion = collect($component500->get('breakdown'))->firstWhere('name', 'Bawang Merah Goreng');
+        $friedOnion = collect($component->get('breakdown'))->firstWhere('name', 'Bawang Merah Goreng');
         $this->assertNotNull($friedOnion);
         $this->assertEquals(30.0, (float) $friedOnion['weight']);
         $this->assertEquals(2500.0, (float) $friedOnion['market_cost']);
@@ -79,9 +86,10 @@ class RecipeCalculatorTest extends TestCase
 
     public function test_own_meat_does_not_charge_for_meat(): void
     {
+        // Default 1 kg Seimbang tanpa biaya daging: 192.952 - 140.000 = 52.952
         Livewire::test(RecipeCalculator::class)
             ->set('startType', 'own_meat')
-            ->assertSet('totalProportionalCost', 16460.0)
+            ->assertSet('totalProportionalCost', 52952.0)
             ->assertSee('Bawa Sendiri');
     }
 
@@ -89,10 +97,10 @@ class RecipeCalculatorTest extends TestCase
     {
         Livewire::test(RecipeCalculator::class)
             ->assertSet('useGrinding', true)
-            ->assertSet('totalProportionalCost', 86460.0)
+            ->assertSet('totalProportionalCost', 192952.0)
             ->toggle('useGrinding')
             ->assertSet('useGrinding', false)
-            ->assertSet('totalProportionalCost', 78960.0);
+            ->assertSet('totalProportionalCost', 177952.0);
     }
 
     public function test_budget_mode_displays_error_when_budget_is_insufficient(): void
@@ -100,9 +108,9 @@ class RecipeCalculatorTest extends TestCase
         Livewire::test(RecipeCalculator::class)
             ->set('calculationMode', 'budget')
             ->set('budget', 50000)
-            ->assertSet('budgetError', 'Anggaran Anda belum mencukupi. Minimal butuh Rp 100.500 untuk belanja kemasan pasar racikan standar 500 gram.')
+            ->assertSet('budgetError', 'Anggaran Anda belum mencukupi. Minimal butuh Rp 101.500 untuk belanja kemasan pasar racikan standar 500 gram.')
             ->assertSee('Anggaran Belum Mencukupi')
-            ->assertSee('Minimal butuh Rp 100.500 untuk belanja kemasan pasar racikan standar 500 gram.')
+            ->assertSee('Minimal butuh Rp 101.500 untuk belanja kemasan pasar racikan standar 500 gram.')
             ->assertSet('breakdown', [])
             ->assertSet('totalProportionalCost', 0.0);
     }
@@ -262,9 +270,10 @@ class RecipeCalculatorTest extends TestCase
 
     public function test_flour_packaging_market_rules(): void
     {
-        // 1. Mode 1 Jenis Tepung: Daging 500g rasio 20% -> tepung tapioka 100g (kemasan pack 500g) -> wajib beli 1 pack @500g
+        // 1. Mode 1 Jenis Tepung: Daging 500g rasio enak (20%) -> tepung tapioka 100g (kemasan pack 500g) -> wajib beli 1 pack @500g
         $component = Livewire::test(RecipeCalculator::class)
             ->call('setFlourMode', 'single')
+            ->set('preference', 'enak')
             ->set('meatWeight', 500);
 
         $breakdown = $component->get('breakdown');
@@ -394,16 +403,16 @@ class RecipeCalculatorTest extends TestCase
         // Guest tidak boleh memuat resep milik pengguna lain
         Livewire::withQueryParams(['recipe_id' => $recipe->id])
             ->test(RecipeCalculator::class)
-            ->assertSet('meatWeight', 500)
-            ->assertSet('preference', 'kustom')
+            ->assertSet('meatWeight', 1000)
+            ->assertSet('preference', 'seimbang')
             ->assertSet('startType', 'start_from_zero');
 
         // User lain tidak boleh memuat resep milik $owner
         Livewire::actingAs($otherUser)
             ->withQueryParams(['recipe_id' => $recipe->id])
             ->test(RecipeCalculator::class)
-            ->assertSet('meatWeight', 500)
-            ->assertSet('preference', 'kustom')
+            ->assertSet('meatWeight', 1000)
+            ->assertSet('preference', 'seimbang')
             ->assertSet('startType', 'start_from_zero');
     }
 
@@ -414,7 +423,7 @@ class RecipeCalculatorTest extends TestCase
             ->assertSet('meatWeight', 0)
             ->assertSet('useGrinding', false)
             ->set('startType', 'start_from_zero')
-            ->assertSet('meatWeight', 500)
+            ->assertSet('meatWeight', 1000)
             ->assertSet('useGrinding', true);
     }
 
@@ -603,6 +612,7 @@ class RecipeCalculatorTest extends TestCase
     public function test_curah_seasonings_round_cash_without_forcing_whole_packs_while_flour_stays_packaged(): void
     {
         $component = Livewire::test(RecipeCalculator::class)
+            ->set('preference', 'enak')
             ->set('meatWeight', 500);
 
         $breakdown = collect($component->get('breakdown'));
@@ -641,7 +651,8 @@ class RecipeCalculatorTest extends TestCase
             ->assertHasNoErrors()
             ->assertSee('Sapi (500g)')
             ->assertDontSee('Sapi (0g)')
-            ->assertSet('totalProportionalCost', 86460.0)
+            ->assertSet('totalProportionalCost', 96476.0)
+            ->set('preference', 'kustom')
             ->set('customFlourRatio', '')
             ->assertHasNoErrors()
             ->assertSet('totalProportionalCost', 86460.0)
@@ -969,7 +980,7 @@ class RecipeCalculatorTest extends TestCase
             ->assertSee('Kalkulator hanya mendukung 1 jenis daging utama');
     }
 
-    public function test_ingredients_only_mode_allows_buying_meat_per_kg_and_strips_it_when_switching_back_to_recipe_mode(): void
+    public function test_all_core_materials_including_meat_can_be_bought_as_extras_in_both_modes(): void
     {
         $chicken = Material::where('name', 'Daging Ayam')->firstOrFail();
         $egg = Material::where('name', 'Telur Ayam')->firstOrFail();
@@ -1003,16 +1014,20 @@ class RecipeCalculatorTest extends TestCase
             'subtotal' => 40000.00,
         ]);
 
-        // Beralih kembali ke mode racikan wajib membersihkan daging dari extraItems agar tidak terhitung ganda
-        $switchComponent = Livewire::test(RecipeCalculator::class)
-            ->set('startType', 'ingredients_only')
+        // Pada mode racikan (Step 8), semua barang inti (termasuk daging eceran, bumbu, telur, tepung) juga tetap bisa ditambah sebagai ekstra
+        $extraInRecipe = Livewire::test(RecipeCalculator::class)
+            ->assertSee('Daging Ayam')
             ->call('incrementExtra', $chicken->id)
             ->call('incrementExtra', $egg->id)
-            ->set('startType', 'start_from_zero')
-            ->assertSet('extraItems', [$egg->id => 1]);
+            ->assertSet('extraItems', [
+                $chicken->id => 1,
+                $egg->id => 1,
+            ]);
 
-        $chickenRows = collect($switchComponent->get('breakdown'))->where('name', 'Daging Ayam');
-        $this->assertCount(0, $chickenRows);
+        $extraChickenRow = collect($extraInRecipe->get('breakdown'))
+            ->first(fn (array $row): bool => ($row['name'] ?? '') === 'Daging Ayam' && ! empty($row['is_extra']));
+        $this->assertNotNull($extraChickenRow);
+        $this->assertEquals(40000.0, (float) $extraChickenRow['market_cost']);
     }
 
     public function test_flour_blend_ratios_split_weights_accurately_and_auto_swap_identical_selection(): void

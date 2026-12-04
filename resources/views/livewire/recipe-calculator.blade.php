@@ -997,7 +997,7 @@
                     wire:key="extras-accordion-fieldset"
                     x-data="{
                         openExtras: {{ count($extraItems) > 0 ? 'true' : 'false' }},
-                        extraCat: 'pelengkap_kuah',
+                        extraCat: 'all',
                         lastCount: {{ count($extraItems) }},
                         init() {
                             this.$watch('$wire.extraItems', (val) => {
@@ -1030,7 +1030,7 @@
                                         Bahan Tambahan &amp; Pelengkap Kios (Opsional)
                                     </span>
                                     <span class="block text-[11px] text-[#5A534A] mt-0.5 truncate">
-                                        Mie Soun, Saos, Kecap, Seledri, Sobaso &mdash; klik untuk pilih pelengkap
+                                        Mie Soun, Saos, Kecap, Seledri, hingga eceran bumbu, tepung &amp; daging tambahan
                                     </span>
                                 </div>
                             </div>
@@ -1064,7 +1064,7 @@
                         @endif
                     </div>
 
-                    <!-- Filter Kategori + Grid Item Pelengkap (Tetap di DOM via x-show agar aman untuk Livewire) -->
+                    <!-- Filter Kategori + Grid Item Pelengkap & Eceran (Tetap di DOM via x-show agar aman untuk Livewire) -->
                     <div
                         x-show="openExtras"
                         x-transition.opacity.duration.200ms
@@ -1073,10 +1073,11 @@
                     >
                         <div class="flex flex-wrap items-center gap-1.5">
                             @foreach ([
-                                ['pelengkap_kuah', 'Pelengkap Kuah'],
                                 ['all', 'Semua'],
-                                ['bumbu_pengenyal', 'Pengenyal & Ekstra Bumbu'],
-                                ['tepung', 'Tepung Ekstra'],
+                                ['pelengkap_kuah', 'Pelengkap Kuah'],
+                                ['bumbu_pengenyal', 'Bumbu & Pengikat'],
+                                ['tepung', 'Tepung'],
+                                ['daging', 'Daging'],
                             ] as [$tabKey, $tabLabel])
                                 <button
                                     type="button"
@@ -1097,9 +1098,11 @@
                                     $pkgUnit = $extraMat->effectivePackageUnit();
                                     $pkgWeight = $extraMat->effectivePackageWeight();
                                     $isServingExtra = $extraMat->isServingComplement();
-                                    $extraGroup = strtolower((string) $extraMat->category) === 'tepung'
-                                        ? 'tepung'
-                                        : 'bumbu_pengenyal';
+                                    $extraGroup = match (strtolower((string) $extraMat->category)) {
+                                        'daging' => 'daging',
+                                        'tepung' => 'tepung',
+                                        default => 'bumbu_pengenyal',
+                                    };
                                 @endphp
                                 <div
                                     wire:key="extra-mat-{{ $extraMat->id }}"
@@ -1485,6 +1488,7 @@
             aria-labelledby="modal-checkout-title"
             x-data
             x-init="window.basokuFocusFirst($el)"
+            @click.self="$wire.closeCheckout()"
             @keydown.tab="window.basokuTrapFocus($el, $event)"
             @keydown.escape.window="$wire.closeCheckout()"
         >
@@ -1748,6 +1752,7 @@
             aria-labelledby="modal-save-title"
             x-data
             x-init="window.basokuFocusFirst($el)"
+            @click.self="$wire.closeSaveModal()"
             @keydown.tab="window.basokuTrapFocus($el, $event)"
             @keydown.escape.window="$wire.closeSaveModal()"
         >

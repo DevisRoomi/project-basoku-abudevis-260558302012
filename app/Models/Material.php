@@ -104,6 +104,7 @@ class Material extends Model
         'is_available',
         'is_core',
         'core_dose_per_kg',
+        'core_note',
     ];
 
     protected static function booted(): void
@@ -111,12 +112,6 @@ class Material extends Model
         static::creating(function (Material $material): void {
             if (empty($material->slug)) {
                 $material->slug = self::generateUniqueSlug((string) $material->name);
-            }
-        });
-
-        static::saving(function (Material $material): void {
-            if ($material->isStructuralCoreMaterial()) {
-                $material->is_core = true;
             }
         });
 
@@ -195,14 +190,10 @@ class Material extends Model
     }
 
     /**
-     * Apakah bahan ini berstatus Inti (struktural wajib atau ditandai admin auto-masuk racikan umum).
+     * Apakah bahan ini berstatus Inti sesuai pengaturan admin (tidak dikunci permanen).
      */
     public function isCoreMaterial(): bool
     {
-        if ($this->isStructuralCoreMaterial()) {
-            return true;
-        }
-
         return (bool) ($this->is_core ?? false);
     }
 
@@ -211,15 +202,40 @@ class Material extends Model
      */
     public function isCoreSeasoningMaterial(): bool
     {
-        if ($this->isStructuralCoreMaterial()) {
-            return false;
-        }
-
         if (in_array(strtolower((string) $this->category), ['daging', 'tepung'], true)) {
             return false;
         }
 
         return (bool) ($this->is_core ?? false);
+    }
+
+    /**
+     * Keterangan singkat di bawah nama bahan pada panel admin saat status Inti aktif (custom opsional atau otomatis).
+     */
+    public function displayCoreNote(): ?string
+    {
+        if (! $this->isCoreMaterial()) {
+            return null;
+        }
+
+        $custom = trim((string) ($this->core_note ?? ''));
+        if ($custom !== '') {
+            return $custom;
+        }
+
+        if ($this->isCoreSeasoningMaterial()) {
+            $doseVal = $this->effectiveCoreDosePerKg();
+            $doseFormatted = ((float) ((int) $doseVal) === $doseVal)
+                ? number_format($doseVal, 0, ',', '.')
+                : number_format($doseVal, 1, ',', '.');
+            $doseUnitLabel = $this->isUnitBased()
+                ? strtolower($this->effectivePackageUnit())
+                : 'g';
+
+            return "Auto-racikan • {$doseFormatted} {$doseUnitLabel}/kg daging";
+        }
+
+        return null;
     }
 
     /**

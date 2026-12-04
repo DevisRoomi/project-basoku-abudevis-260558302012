@@ -47,8 +47,7 @@ class ManageMaterials extends Component
 
     public $core_dose_per_kg = null;
 
-    #[Locked]
-    public bool $isStructuralCore = false;
+    public string $core_note = '';
 
     // Filter Kategori (opsional di tabel)
     public string $selectedCategory = 'semua';
@@ -105,11 +104,11 @@ class ManageMaterials extends Component
         $this->price = (float) $material->price;
         $this->manualPriceOverride = false;
         $this->is_available = (bool) $material->is_available;
-        $this->isStructuralCore = $material->isStructuralCoreMaterial();
-        $this->is_core = $material->isCoreMaterial();
+        $this->is_core = (bool) $material->is_core;
         $this->core_dose_per_kg = $material->core_dose_per_kg !== null
             ? (float) $material->core_dose_per_kg
-            : ($this->is_core && ! $this->isStructuralCore ? $material->effectiveCoreDosePerKg() : null);
+            : ($this->is_core && $material->isCoreSeasoningMaterial() ? $material->effectiveCoreDosePerKg() : null);
+        $this->core_note = (string) ($material->core_note ?? '');
 
         $this->isEditing = true;
         $this->showModal = true;
@@ -212,39 +211,29 @@ class ManageMaterials extends Component
 
     public function updatedIsCore(bool $value): void
     {
-        if ($value && ! $this->isStructuralCore && ($this->core_dose_per_kg === null || $this->core_dose_per_kg === '')) {
+        $isNonDagingTepung = ! in_array(strtolower(trim($this->category)), ['daging', 'tepung'], true);
+        if ($value && $isNonDagingTepung && ($this->core_dose_per_kg === null || $this->core_dose_per_kg === '')) {
             $this->core_dose_per_kg = $this->selling_mode === 'satuan' ? 1 : 20;
         }
     }
 
     /**
-     * Toggle status Bahan Inti racikan umum secara langsung dari tabel (kecuali bahan struktural Daging/Tepung).
+     * Toggle status Bahan Inti secara bebas untuk semua bahan langsung dari tabel admin.
      */
     public function toggleCoreStatus(int $id): void
     {
         $material = Material::findOrFail($id);
 
-        if ($material->isStructuralCoreMaterial()) {
-            session()->flash('error', "Bahan struktural '{$material->name}' selalu berstatus Inti Sistem dan tidak dapat diubah.");
-
-            return;
-        }
-
-        if (in_array(strtolower((string) $material->category), ['daging', 'tepung'], true)) {
-            session()->flash('error', "Kategori {$material->category} dikelola melalui pemilihan daging/tepung utama kalkulator.");
-
-            return;
-        }
-
         $nextCore = ! (bool) $material->is_core;
         $material->is_core = $nextCore;
-        if ($nextCore && ($material->core_dose_per_kg === null || (float) $material->core_dose_per_kg <= 0)) {
+        $isNonDagingTepung = ! in_array(strtolower((string) $material->category), ['daging', 'tepung'], true);
+        if ($nextCore && $isNonDagingTepung && ($material->core_dose_per_kg === null || (float) $material->core_dose_per_kg <= 0)) {
             $material->core_dose_per_kg = $material->effectiveCoreDosePerKg();
         }
         $material->save();
 
         $statusText = $nextCore
-            ? 'Inti Racikan Umum (Auto-Masuk di Kalkulator)'
+            ? 'Bahan Inti (Aktif di Racikan Umum)'
             : 'Bahan Tambahan / Pelengkap Biasa';
         session()->flash('success', "Status bahan '{$material->name}' diubah menjadi: {$statusText}.");
     }
@@ -329,6 +318,7 @@ class ManageMaterials extends Component
             'is_available' => ['boolean'],
             'is_core' => ['boolean'],
             'core_dose_per_kg' => ['nullable', 'numeric', 'gt:0', 'max:10000'],
+            'core_note' => ['nullable', 'string', 'max:160'],
         ], [
             'name.required' => 'Nama bahan baku wajib diisi.',
             'name.unique' => 'Nama bahan baku ini sudah terdaftar di katalog.',
@@ -343,6 +333,7 @@ class ManageMaterials extends Component
             'price.min' => 'Harga tidak boleh bernilai negatif.',
             'core_dose_per_kg.numeric' => 'Takaran per 1 kg daging harus berupa angka.',
             'core_dose_per_kg.gt' => 'Takaran per 1 kg daging harus lebih dari 0.',
+            'core_note.max' => 'Penjelasan bahan inti maksimal 160 karakter.',
         ]);
 
         $finalWeight = $this->package_weight !== null && $this->package_weight !== '' ? (float) $this->package_weight : null;
@@ -360,16 +351,16 @@ class ManageMaterials extends Component
 
         $normalizedCategory = strtolower(trim($this->category));
         $canBeSeasoningCore = ! in_array($normalizedCategory, ['daging', 'tepung'], true);
-        $finalIsCore = $this->isStructuralCore
-            ? true
-            : ($canBeSeasoningCore ? (bool) $this->is_core : false);
+        $finalIsCore = (bool) $this->is_core;
         $finalCoreDose = null;
-        if ($finalIsCore && ! $this->isStructuralCore && $canBeSeasoningCore) {
+        if ($finalIsCore && $canBeSeasoningCore) {
             $parsedDose = $this->core_dose_per_kg !== null && $this->core_dose_per_kg !== '' ? (float) $this->core_dose_per_kg : null;
             $finalCoreDose = ($parsedDose !== null && $parsedDose > 0)
                 ? $parsedDose
                 : ($this->selling_mode === 'satuan' ? 1.0 : 20.0);
         }
+        $trimmedCoreNote = trim($this->core_note);
+        $finalCoreNote = $finalIsCore && $trimmedCoreNote !== '' ? $trimmedCoreNote : null;
 
         $payload = [
             'name' => $this->name,
@@ -383,6 +374,7 @@ class ManageMaterials extends Component
             'is_available' => $this->is_available,
             'is_core' => $finalIsCore,
             'core_dose_per_kg' => $finalCoreDose,
+            'core_note' => $finalCoreNote,
         ];
 
         if ($this->isEditing && $this->materialId) {
@@ -402,18 +394,11 @@ class ManageMaterials extends Component
     }
 
     /**
-     * Hapus bahan baku non-inti dari katalog (bahan inti kalkulator diproteksi agar kalkulasi tetap stabil).
+     * Hapus bahan baku dari katalog (aman bagi riwayat pesanan karena order_items menyimpan snapshot nama & harga serta nullOnDelete).
      */
     public function deleteMaterial(int $id): void
     {
         $material = Material::findOrFail($id);
-
-        if ($material->isCoreMaterial()) {
-            session()->flash('error', "Bahan inti '{$material->name}' digunakan langsung oleh Kalkulator Racikan sehingga tidak dapat dihapus permanen. Ubah statusnya menjadi 'Habis' bila stok kosong.");
-
-            return;
-        }
-
         $name = $material->name;
         $material->delete();
 
@@ -438,7 +423,7 @@ class ManageMaterials extends Component
         $this->is_available = true;
         $this->is_core = false;
         $this->core_dose_per_kg = null;
-        $this->isStructuralCore = false;
+        $this->core_note = '';
         $this->isEditing = false;
         $this->resetErrorBag();
         $this->resetValidation();

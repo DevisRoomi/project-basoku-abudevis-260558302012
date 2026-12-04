@@ -122,15 +122,15 @@ class ManageRecipesTest extends TestCase
 
     public function test_calculator_responds_dynamically_to_formula_ratio_changes(): void
     {
-        // Kondisi awal (seimbang resmi 1:1, default campur Tapioka + Sagu 1:1 + 7 bumbu inti):
-        // 500g daging sapi (70.000) + 250g tapioka (4.500) + 250g sagu (6.000)
-        // + 7 bumbu inti skala 1.6x (bawang putih 960, bawang goreng 1.920, garam 96, micin 1.000, masako 1.000, merica 1.000, telur 2.500 = 8.476)
-        // + Selepan 7.500 -> Total: 96.476.0
+        // Kondisi awal (default 1 kg daging, seimbang resmi 1:1, campur Tapioka + Sagu 1:1 + 7 bumbu inti):
+        // 1000g daging sapi (140.000) + 500g tapioka (9.000) + 500g sagu (12.000)
+        // + 7 bumbu inti skala 1.6x (16.952) + Selepan 15.000 -> Total: 192.952.0
         Livewire::test(RecipeCalculator::class)
-            ->set('preference', 'seimbang')
-            ->assertSet('totalProportionalCost', 96476.0);
+            ->assertSet('meatWeight', 1000)
+            ->assertSet('preference', 'seimbang')
+            ->assertSet('totalProportionalCost', 192952.0);
 
-        // Ubah flour_ratio dari 1.0000 (500g total -> 10.500) menjadi 0.3000 (150g total: 75g tapioka 1.350 + 75g sagu 1.800 = 3.150, selisih -7.350)
+        // Ubah flour_ratio dari 1.0000 (1000g -> 21.000) menjadi 0.3000 (300g: 150g tapioka 2.700 + 150g sagu 3.600 = 6.300, selisih -14.700)
         $formula = RecipeFormula::where('code', 'seimbang')->first();
         $formula->update([
             'flour_ratio' => 0.3000,
@@ -138,8 +138,7 @@ class ManageRecipesTest extends TestCase
 
         // Kalkulator langsung merespons perubahan dari basis data
         Livewire::test(RecipeCalculator::class)
-            ->set('preference', 'seimbang')
-            ->assertSet('totalProportionalCost', 89126.0);
+            ->assertSet('totalProportionalCost', 178252.0);
     }
 
     public function test_calculator_hides_simulation_warning_when_formula_is_not_simulation(): void

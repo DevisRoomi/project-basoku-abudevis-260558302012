@@ -31,8 +31,8 @@ class RecipeCalculator extends Component
     /** Mode kalkulasi: 'weight' (berdasarkan berat) atau 'budget' (berdasarkan anggaran) */
     public string $calculationMode = 'weight';
 
-    /** Nilai anggaran dalam rupiah (default Rp 150.000 agar langsung valid untuk racikan campuran + 7 bumbu inti) */
-    public int|float|string|null $budget = 150000;
+    /** Nilai anggaran dalam rupiah (default Rp 150.000 diisi di mount() agar tidak reset saat dikosongkan) */
+    public int|float|string|null $budget = null;
 
     /** Pesan kesalahan jika anggaran tidak mencukupi standar minimum 500g */
     public ?string $budgetError = null;
@@ -50,14 +50,14 @@ class RecipeCalculator extends Component
     /** Jenis daging utama: 'sapi' atau 'ayam' */
     public string $meatType = 'sapi';
 
-    /** Berat daging dalam gram (minimal 500; toleran input string/kosong agar tidak crash 500) */
-    public int|string|null $meatWeight = 500;
+    /** Berat daging dalam gram (default 1.000g / 1 kg diisi di mount(); minimal 500g; toleran input string/kosong agar tidak crash 500) */
+    public int|string|null $meatWeight = null;
 
-    /** Preferensi karakter racikan: 'enak', 'seimbang', 'ekonomis', atau 'kustom' */
-    public string $preference = 'kustom';
+    /** Preferensi karakter racikan: 'enak', 'seimbang', 'ekonomis', atau 'kustom' (default 'seimbang') */
+    public string $preference = 'seimbang';
 
-    /** Persentase tepung kustom jika preference = 'kustom' (10% s/d 450%) */
-    public int|string|null $customFlourRatio = 20;
+    /** Persentase tepung kustom jika preference = 'kustom' (10% s/d 450%; default 20 diisi di mount()) */
+    public int|string|null $customFlourRatio = null;
 
     /** Mode pilihan tepung: 'blend' (campur 2 tepung, default Tapioka + Sagu 1:1) atau 'single' (1 jenis) */
     public string $flourMode = 'blend';
@@ -145,6 +145,16 @@ class RecipeCalculator extends Component
 
     public function mount(): void
     {
+        if ($this->meatWeight === null) {
+            $this->meatWeight = 1000;
+        }
+        if ($this->budget === null) {
+            $this->budget = 150000;
+        }
+        if ($this->customFlourRatio === null) {
+            $this->customFlourRatio = 20;
+        }
+
         $this->sellerWaNumber = (string) config('services.kiosk.wa_number', '6285122797969');
 
         $preset = request()->query('preset');
@@ -497,7 +507,7 @@ class RecipeCalculator extends Component
 
         if ($this->startType === 'ingredients_only' && $value !== 'ingredients_only') {
             if (! is_numeric($this->meatWeight) || (int) $this->meatWeight < 500) {
-                $this->meatWeight = 500;
+                $this->meatWeight = 1000;
             }
             $this->useGrinding = true;
         }
@@ -619,16 +629,15 @@ class RecipeCalculator extends Component
 
     public function getAvailableExtraMaterialsProperty()
     {
-        $allowMeat = $this->startType === 'ingredients_only';
+        $isLooseMode = $this->startType === 'ingredients_only';
 
         return Material::cachedAll()
             ->where('is_available', true)
-            ->when(! $allowMeat, fn ($collection) => $collection->filter(fn (Material $material) => strtolower((string) $material->category) !== 'daging'))
-            ->sortBy(function (Material $material) use ($allowMeat): string {
+            ->sortBy(function (Material $material) use ($isLooseMode): string {
                 $cat = strtolower((string) $material->category);
                 $isServing = $material->isServingComplement();
 
-                if ($allowMeat) {
+                if ($isLooseMode) {
                     $rank = match (true) {
                         $cat === 'daging' => 1,
                         $isServing => 2,
@@ -637,11 +646,12 @@ class RecipeCalculator extends Component
                         default => 5,
                     };
                 } else {
-                    // Di mode racikan, tonjolkan pelengkap mangkok/kuah (mie soun, saos, kecap, seledri, bawang goreng) paling depan
+                    // Di Step 8 mode racikan, semua bahan (pelengkap kuah, bumbu/pengikat inti, tepung, daging) bisa dibeli eceran/tambahan
                     $rank = match (true) {
                         $isServing => 1,
-                        $cat !== 'tepung' => 2,
-                        default => 3,
+                        $cat === 'daging' => 4,
+                        $cat === 'tepung' => 3,
+                        default => 2,
                     };
                 }
 
@@ -1187,12 +1197,10 @@ class RecipeCalculator extends Component
         ));
         $skippedLookup = array_flip($this->skippedCoreSpices);
 
-        // Bersihkan extraItems dari material tidak tersedia, sudah dihapus, atau kategori daging (khusus mode racikan agar tidak terhitung ganda)
-        $allowMeatExtras = $this->startType === 'ingredients_only';
+        // Bersihkan extraItems hanya dari material yang sudah habis atau dihapus (seluruh kategori termasuk barang inti boleh dibeli eceran/tambahan)
         if (! empty($this->extraItems) && $hasCatalogRecords) {
             $validExtraIds = $allMaterials
                 ->where('is_available', true)
-                ->when(! $allowMeatExtras, fn ($collection) => $collection->filter(fn (Material $m) => strtolower((string) $m->category) !== 'daging'))
                 ->pluck('id')
                 ->all();
             $validLookup = array_flip($validExtraIds);
@@ -1575,17 +1583,14 @@ class RecipeCalculator extends Component
             return;
         }
 
-        $allowMeatExtras = $this->startType === 'ingredients_only';
         $extraMaterials = $materialsPool
             ? $materialsPool
                 ->whereIn('id', $activeExtraIds)
                 ->where('is_available', true)
-                ->when(! $allowMeatExtras, fn ($collection) => $collection->filter(fn (Material $m) => strtolower((string) $m->category) !== 'daging'))
                 ->keyBy('id')
             : Material::query()
                 ->whereIn('id', $activeExtraIds)
                 ->where('is_available', true)
-                ->when(! $allowMeatExtras, fn ($query) => $query->where('category', '!=', 'daging'))
                 ->get()
                 ->keyBy('id');
 
@@ -1683,7 +1688,6 @@ class RecipeCalculator extends Component
         );
 
         // Verifikasi anti-partial-checkout: pastikan seluruh bahan pilihan masih tersedia di DB
-        $allowMeatExtras = $this->startType === 'ingredients_only';
         $requestedExtraIds = array_values(array_map('intval', array_keys(array_filter($this->extraItems, fn ($q) => (int) $q > 0))));
         if ($requestedExtraIds !== []) {
             $matchedExtras = Material::query()->whereIn('id', $requestedExtraIds)->get()->keyBy('id');
@@ -1692,7 +1696,7 @@ class RecipeCalculator extends Component
                 $mat = $matchedExtras->get($extraId);
                 if (! $mat) {
                     $unavailableExtras[] = "Bahan #{$extraId}";
-                } elseif (! $mat->is_available || (! $allowMeatExtras && strtolower((string) $mat->category) === 'daging')) {
+                } elseif (! $mat->is_available) {
                     $unavailableExtras[] = $mat->name;
                 }
             }
