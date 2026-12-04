@@ -170,12 +170,13 @@ class ManageMaterialsTest extends TestCase
             ->assertSee('180');
 
         // 3. Verify that public RecipeCalculator uses the new price dynamically in UI and calculation
+        // 500g sapi (180/g = 90.000) + 50g tapioka (900) + 50g sagu (1.200) + 7 bumbu inti (6.860) + selepan (7.500) = 106.460
         Livewire::test(RecipeCalculator::class)
             ->set('startType', 'start_from_zero')
             ->set('meatType', 'sapi')
             ->set('meatWeight', 500)
             ->assertSee('Rp 180.000/kg')
-            ->assertSet('totalProportionalCost', 99960.0);
+            ->assertSet('totalProportionalCost', 106460.0);
     }
 
     public function test_admin_materials_displays_accurate_units_and_updates_selling_mode(): void
@@ -364,5 +365,50 @@ class ManageMaterialsTest extends TestCase
         $this->assertFalse(Cache::has(Material::CACHE_KEY));
         $refreshed = Material::cachedAll()->firstWhere('slug', 'daging-sapi');
         $this->assertEquals(155.0, (float) $refreshed->price);
+    }
+
+    public function test_admin_can_toggle_core_seasoning_status_and_dose_while_structural_core_stays_locked(): void
+    {
+        $sobaso = Material::where('slug', 'pengenyal-sobaso')->firstOrFail();
+        $this->assertFalse($sobaso->isCoreMaterial());
+
+        // 1. Admin mengaktifkan Pengenyal Sobaso sebagai Bahan Inti racikan umum lewat modal Edit
+        Livewire::actingAs($this->admin)
+            ->test(ManageMaterials::class)
+            ->call('openEditModal', $sobaso->id)
+            ->set('is_core', true)
+            ->set('core_dose_per_kg', '1')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $sobaso->refresh();
+        $this->assertTrue($sobaso->isCoreSeasoningMaterial());
+        $this->assertEquals(1.0, (float) $sobaso->core_dose_per_kg);
+
+        // Pengenyal Sobaso kini otomatis masuk kalkulator & terproteksi dari hapus permanen
+        $calc = Livewire::test(RecipeCalculator::class)->set('meatWeight', 500);
+        $this->assertNotNull(collect($calc->get('breakdown'))->firstWhere('name', 'Pengenyal Sobaso'));
+
+        Livewire::actingAs($this->admin)
+            ->test(ManageMaterials::class)
+            ->call('deleteMaterial', $sobaso->id)
+            ->assertSee('tidak dapat dihapus permanen');
+
+        // 2. Admin dapat melepas status Inti bahan non-struktural lewat tombol toggleCoreStatus
+        Livewire::actingAs($this->admin)
+            ->test(ManageMaterials::class)
+            ->call('toggleCoreStatus', $sobaso->id)
+            ->assertSee('Bahan Tambahan / Pelengkap Biasa');
+
+        $this->assertFalse($sobaso->fresh()->isCoreMaterial());
+
+        // 3. Bahan struktural (Daging Sapi) tidak dapat dilepas dari status Inti Sistem
+        $beef = Material::where('slug', 'daging-sapi')->firstOrFail();
+        Livewire::actingAs($this->admin)
+            ->test(ManageMaterials::class)
+            ->call('toggleCoreStatus', $beef->id)
+            ->assertSee('Inti Sistem');
+
+        $this->assertTrue($beef->fresh()->isCoreMaterial());
     }
 }

@@ -402,7 +402,7 @@
 
                         <!-- Budget Quick Presets -->
                         <div class="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-[#26221E]/10">
-                            @foreach ([50000, 100000, 150000, 200000] as $presetBudget)
+                            @foreach ([100000, 150000, 200000, 300000] as $presetBudget)
                                 <button
                                     type="button"
                                     wire:click="$set('budget', {{ $presetBudget }})"
@@ -415,59 +415,180 @@
                     </div>
                 </fieldset>
             @endif
-            <!-- ──────────────────────────────────── -->
-            <!-- 4. Varian Tepung Pilihan (Racikan)   -->
-            <!-- ──────────────────────────────────── -->
+            <!-- ────────────────────────────────────────────────────────── -->
+            <!-- 4. Varian Tepung Pilihan (Campur 2 Tepung vs 1 Jenis)      -->
+            <!-- ────────────────────────────────────────────────────────── -->
+            @php
+                $flourOptions = [
+                    'tapioka' => [
+                        'label' => 'Tapioka',
+                        'tag' => 'Kenyal Standar',
+                        'tagClass' => 'text-[#B84E26]',
+                        'unit' => $catalogPrices['tapioka_unit'] ?? 'Pack',
+                        'weight' => $catalogPrices['tapioka_weight'] ?? 500,
+                        'price' => $catalogPrices['tapioka_price'] ?? 9000,
+                        'available' => $catalogPrices['tapioka_available'] ?? true,
+                    ],
+                    'sagu' => [
+                        'label' => 'Sagu Aren',
+                        'tag' => 'Renyah Garing',
+                        'tagClass' => 'text-[#8B5E00]',
+                        'unit' => $catalogPrices['sagu_unit'] ?? 'Pack',
+                        'weight' => $catalogPrices['sagu_weight'] ?? 250,
+                        'price' => $catalogPrices['sagu_price'] ?? 6000,
+                        'available' => $catalogPrices['sagu_available'] ?? true,
+                    ],
+                    'probakso' => [
+                        'label' => 'ProBakso',
+                        'tag' => 'Premiks Pengenyal',
+                        'tagClass' => 'text-[#2D4235]',
+                        'unit' => $catalogPrices['probakso_unit'] ?? 'Pack',
+                        'weight' => $catalogPrices['probakso_weight'] ?? 250,
+                        'price' => $catalogPrices['probakso_price'] ?? 10000,
+                        'available' => $catalogPrices['probakso_available'] ?? true,
+                    ],
+                    'terigu' => [
+                        'label' => 'Terigu',
+                        'tag' => 'Campuran Padat',
+                        'tagClass' => 'text-[#5A534A]',
+                        'unit' => $catalogPrices['terigu_unit'] ?? 'Pack',
+                        'weight' => $catalogPrices['terigu_weight'] ?? 500,
+                        'price' => $catalogPrices['terigu_price'] ?? 6000,
+                        'available' => $catalogPrices['terigu_available'] ?? true,
+                    ],
+                ];
+            @endphp
             <fieldset class="min-w-0 w-full">
-                <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
-                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">4</span>
-                    Pilihan Jenis Tepung
-                </legend>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <!-- Tapioka -->
-                    <button
-                        type="button"
-                        wire:click="$set('flourType', 'tapioka')"
-                        class="p-2.5 rounded-xl border text-left cursor-pointer transition-all duration-200 {{ $flourType === 'tapioka' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white hover:border-[#26221E]/25' }}"
-                    >
-                        <span class="block font-bold text-xs text-[#26221E]">Tapioka</span>
-                        <span class="block text-[10px] text-[#5A534A] mt-0.5 leading-tight">{{ $catalogPrices['tapioka_unit'] ?? 'Pack' }} {{ number_format($catalogPrices['tapioka_weight'] ?? 500, 0, ',', '.') }}g (Rp {{ number_format($catalogPrices['tapioka_price'] ?? 9000, 0, ',', '.') }})</span>
-                        <span class="block text-[9px] font-mono {{ ($catalogPrices['tapioka_available'] ?? true) ? 'text-[#B84E26]' : 'text-[#8B231A]' }} mt-1 font-semibold">{{ ($catalogPrices['tapioka_available'] ?? true) ? 'Kenyal Standar' : 'Stok Habis' }}</span>
-                    </button>
-
-                    <!-- ProBakso (Premix) -->
-                    <button
-                        type="button"
-                        wire:click="$set('flourType', 'probakso')"
-                        class="p-2.5 rounded-xl border text-left cursor-pointer transition-all duration-200 {{ $flourType === 'probakso' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white hover:border-[#26221E]/25' }}"
-                    >
-                        <span class="block font-bold text-xs text-[#26221E]">ProBakso</span>
-                        <span class="block text-[10px] text-[#5A534A] mt-0.5 leading-tight">{{ $catalogPrices['probakso_unit'] ?? 'Pack' }} {{ number_format($catalogPrices['probakso_weight'] ?? 250, 0, ',', '.') }}g (Rp {{ number_format($catalogPrices['probakso_price'] ?? 10000, 0, ',', '.') }})</span>
-                        <span class="block text-[9px] font-mono {{ ($catalogPrices['probakso_available'] ?? true) ? 'text-[#2D4235]' : 'text-[#8B231A]' }} mt-1 font-semibold">{{ ($catalogPrices['probakso_available'] ?? true) ? 'Premiks Pengenyal' : 'Stok Habis' }}</span>
-                    </button>
-
-                    <!-- Sagu -->
-                    <button
-                        type="button"
-                        wire:click="$set('flourType', 'sagu')"
-                        class="p-2.5 rounded-xl border text-left cursor-pointer transition-all duration-200 {{ $flourType === 'sagu' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white hover:border-[#26221E]/25' }}"
-                    >
-                        <span class="block font-bold text-xs text-[#26221E]">Sagu Aren</span>
-                        <span class="block text-[10px] text-[#5A534A] mt-0.5 leading-tight">{{ $catalogPrices['sagu_unit'] ?? 'Pack' }} {{ number_format($catalogPrices['sagu_weight'] ?? 250, 0, ',', '.') }}g (Rp {{ number_format($catalogPrices['sagu_price'] ?? 6000, 0, ',', '.') }})</span>
-                        <span class="block text-[9px] font-mono {{ ($catalogPrices['sagu_available'] ?? true) ? 'text-[#8B5E00]' : 'text-[#8B231A]' }} mt-1 font-semibold">{{ ($catalogPrices['sagu_available'] ?? true) ? 'Renyah Garing' : 'Stok Habis' }}</span>
-                    </button>
-
-                    <!-- Terigu -->
-                    <button
-                        type="button"
-                        wire:click="$set('flourType', 'terigu')"
-                        class="p-2.5 rounded-xl border text-left cursor-pointer transition-all duration-200 {{ $flourType === 'terigu' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white hover:border-[#26221E]/25' }}"
-                    >
-                        <span class="block font-bold text-xs text-[#26221E]">Terigu</span>
-                        <span class="block text-[10px] text-[#5A534A] mt-0.5 leading-tight">{{ $catalogPrices['terigu_unit'] ?? 'Pack' }} {{ number_format($catalogPrices['terigu_weight'] ?? 500, 0, ',', '.') }}g (Rp {{ number_format($catalogPrices['terigu_price'] ?? 6000, 0, ',', '.') }})</span>
-                        <span class="block text-[9px] font-mono {{ ($catalogPrices['terigu_available'] ?? true) ? 'text-[#5A534A]' : 'text-[#8B231A]' }} mt-1 font-semibold">{{ ($catalogPrices['terigu_available'] ?? true) ? 'Campuran Padat' : 'Stok Habis' }}</span>
-                    </button>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider flex items-center gap-2">
+                        <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">4</span>
+                        Pilihan Jenis Tepung
+                    </legend>
+                    <div class="inline-flex p-0.5 rounded-full bg-[#FAF7F2] border border-[#26221E]/12 text-[11px] font-semibold">
+                        <button
+                            type="button"
+                            wire:click="setFlourMode('blend')"
+                            class="px-3 py-1 rounded-full transition-colors cursor-pointer {{ $flourMode === 'blend' ? 'bg-[#2D4235] text-white shadow-2xs' : 'text-[#5A534A] hover:text-[#26221E]' }}"
+                        >
+                            Campur 2 Tepung
+                        </button>
+                        <button
+                            type="button"
+                            wire:click="setFlourMode('single')"
+                            class="px-3 py-1 rounded-full transition-colors cursor-pointer {{ $flourMode === 'single' ? 'bg-[#2D4235] text-white shadow-2xs' : 'text-[#5A534A] hover:text-[#26221E]' }}"
+                        >
+                            1 Jenis Tepung
+                        </button>
+                    </div>
                 </div>
+
+                @if ($flourMode === 'single')
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        @foreach ($flourOptions as $fKey => $fMeta)
+                            <button
+                                type="button"
+                                wire:key="single-flour-{{ $fKey }}"
+                                wire:click="$set('flourType', '{{ $fKey }}')"
+                                class="p-2.5 rounded-xl border text-left cursor-pointer transition-all duration-200 {{ $flourType === $fKey ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white hover:border-[#26221E]/25' }}"
+                            >
+                                <span class="block font-bold text-xs text-[#26221E]">{{ $fMeta['label'] }}</span>
+                                <span class="block text-[10px] text-[#5A534A] mt-0.5 leading-tight">{{ $fMeta['unit'] }} {{ number_format($fMeta['weight'], 0, ',', '.') }}g (Rp {{ number_format($fMeta['price'], 0, ',', '.') }})</span>
+                                <span class="block text-[9px] font-mono {{ $fMeta['available'] ? $fMeta['tagClass'] : 'text-[#8B231A]' }} mt-1 font-semibold">{{ $fMeta['available'] ? $fMeta['tag'] : 'Stok Habis' }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="bg-white/95 rounded-2xl border border-[#26221E]/10 p-3.5 sm:p-4 space-y-3.5 shadow-xs">
+                        <!-- Tepung 1 (Utama) -->
+                        <div>
+                            <span class="block text-[10.5px] font-mono font-bold uppercase tracking-wider text-[#B84E26] mb-1.5">
+                                Tepung 1 (Utama)
+                            </span>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                @foreach ($flourOptions as $fKey => $fMeta)
+                                    <button
+                                        type="button"
+                                        wire:key="blend-primary-flour-{{ $fKey }}"
+                                        wire:click="$set('flourType', '{{ $fKey }}')"
+                                        class="p-2.5 rounded-xl border text-left cursor-pointer transition-all duration-200 {{ $flourType === $fKey ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/35 shadow-xs' : 'border-[#26221E]/10 bg-white hover:border-[#26221E]/25' }}"
+                                    >
+                                        <span class="block font-bold text-xs text-[#26221E]">{{ $fMeta['label'] }}</span>
+                                        <span class="block text-[10px] text-[#5A534A] mt-0.5 leading-tight">{{ $fMeta['unit'] }} {{ number_format($fMeta['weight'], 0, ',', '.') }}g (Rp {{ number_format($fMeta['price'], 0, ',', '.') }})</span>
+                                        <span class="block text-[9px] font-mono {{ $fMeta['available'] ? $fMeta['tagClass'] : 'text-[#8B231A]' }} mt-1 font-semibold">{{ $fMeta['available'] ? $fMeta['tag'] : 'Stok Habis' }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <!-- Tepung 2 (Campuran) -->
+                        <div class="pt-2.5 border-t border-[#26221E]/10">
+                            <span class="block text-[10.5px] font-mono font-bold uppercase tracking-wider text-[#2D4235] mb-1.5">
+                                Tepung 2 (Campuran)
+                            </span>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                @foreach ($flourOptions as $fKey => $fMeta)
+                                    <button
+                                        type="button"
+                                        wire:key="blend-secondary-flour-{{ $fKey }}"
+                                        wire:click="$set('secondaryFlourType', '{{ $fKey }}')"
+                                        class="p-2.5 rounded-xl border text-left cursor-pointer transition-all duration-200 {{ $secondaryFlourType === $fKey ? 'border-[#2D4235] bg-[#E8ECE4]/55 ring-1 ring-[#2D4235]/30 shadow-xs' : ($flourType === $fKey ? 'border-dashed border-[#26221E]/15 bg-[#FAF7F2]/60 text-[#5A534A]/80 hover:border-[#26221E]/30' : 'border-[#26221E]/10 bg-white hover:border-[#26221E]/25') }}"
+                                    >
+                                        <div class="flex items-center justify-between gap-1">
+                                            <span class="font-bold text-xs text-[#26221E]">{{ $fMeta['label'] }}</span>
+                                            @if ($flourType === $fKey)
+                                                <span class="text-[8.5px] font-mono px-1 py-0.5 rounded bg-[#D96B43]/15 text-[#B84E26] font-bold">Tepung 1</span>
+                                            @endif
+                                        </div>
+                                        <span class="block text-[10px] text-[#5A534A] mt-0.5 leading-tight">{{ $fMeta['unit'] }} {{ number_format($fMeta['weight'], 0, ',', '.') }}g (Rp {{ number_format($fMeta['price'], 0, ',', '.') }})</span>
+                                        <span class="block text-[9px] font-mono {{ $fMeta['available'] ? $fMeta['tagClass'] : 'text-[#8B231A]' }} mt-1 font-semibold">{{ $fMeta['available'] ? $fMeta['tag'] : 'Stok Habis' }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+                        </div>
+
+                        <!-- Perbandingan Bagian Campuran (Tanpa Persen) -->
+                        <div class="pt-2.5 border-t border-[#26221E]/10 space-y-2">
+                            <span class="block text-[10.5px] font-bold text-[#26221E]">
+                                Perbandingan Campuran ({{ $flourOptions[$flourType]['label'] ?? 'Tepung 1' }} : {{ $flourOptions[$secondaryFlourType]['label'] ?? 'Tepung 2' }})
+                            </span>
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                                @foreach ([
+                                    '1:1' => ['label' => '1 : 1', 'sub' => 'Sama banyak'],
+                                    '2:1' => ['label' => '2 : 1', 'sub' => 'Lebih banyak '.($flourOptions[$flourType]['label'] ?? 'Tepung 1')],
+                                    '1:2' => ['label' => '1 : 2', 'sub' => 'Lebih banyak '.($flourOptions[$secondaryFlourType]['label'] ?? 'Tepung 2')],
+                                    '3:1' => ['label' => '3 : 1', 'sub' => 'Dominan '.($flourOptions[$flourType]['label'] ?? 'Tepung 1')],
+                                ] as $ratioCode => $ratioInfo)
+                                    <button
+                                        type="button"
+                                        wire:key="blend-ratio-{{ $ratioCode }}"
+                                        wire:click="$set('flourBlendRatio', '{{ $ratioCode }}')"
+                                        class="px-2.5 py-1.5 rounded-xl border text-left transition-colors cursor-pointer {{ $flourBlendRatio === $ratioCode ? 'bg-[#2D4235] text-white border-[#2D4235] shadow-2xs' : 'bg-[#FAF7F2] text-[#26221E] border-[#26221E]/12 hover:bg-[#EAE3D5]/70' }}"
+                                    >
+                                        <span class="block font-mono font-bold text-xs leading-tight">{{ $ratioInfo['label'] }}</span>
+                                        <span class="block text-[9.5px] truncate mt-0.5 {{ $flourBlendRatio === $ratioCode ? 'text-[#D8E0D3]' : 'text-[#5A534A]' }}">{{ $ratioInfo['sub'] }}</span>
+                                    </button>
+                                @endforeach
+                            </div>
+
+                            @if (!empty($flourBlendPreview['parts']))
+                                <div class="px-3 py-2 rounded-xl bg-[#E8ECE4]/70 border border-[#2D4235]/15 text-[11px] font-mono text-[#2D4235] flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <span class="font-bold">Takaran terbagi:</span>
+                                    @foreach ($flourBlendPreview['parts'] as $part)
+                                        <span>
+                                            <strong>{{ number_format((float) $part['grams'], 0, ',', '.') }}g {{ $part['label'] }}</strong>
+                                            @if (!$part['is_loose'] && $part['packs'] > 0)
+                                                ({{ $part['packs'] }} {{ $part['package_unit'] }})
+                                            @endif
+                                        </span>
+                                        @if (!$loop->last)
+                                            <span class="text-[#2D4235]/60">+</span>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                @endif
             </fieldset>
 
             <!-- ─────────────────────────────────────────────────────────── -->
@@ -648,12 +769,95 @@
                 @endif
             </fieldset>
 
+            <!-- ────────────────────────────────────────────────────────── -->
+            <!-- 6. Bumbu & Pengikat Racikan Umum (Auto-Masuk · Bisa Skip)  -->
+            <!-- ────────────────────────────────────────────────────────── -->
+            @if (!empty($coreSpicePreview))
+                @php
+                    $totalCoreSpices = count($coreSpicePreview);
+                    $skippedCoreCount = collect($coreSpicePreview)->where('is_skipped', true)->count();
+                    $activeCoreCount = $totalCoreSpices - $skippedCoreCount;
+                @endphp
+                <fieldset class="min-w-0 w-full">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider flex items-center gap-2">
+                            <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">6</span>
+                            Bumbu &amp; Pengikat Racikan Umum
+                        </legend>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold {{ $skippedCoreCount > 0 ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-[#E8ECE4] text-[#2D4235] border border-[#2D4235]/20' }}">
+                                {{ $activeCoreCount }}/{{ $totalCoreSpices }} Aktif
+                            </span>
+                            @if ($skippedCoreCount > 0)
+                                <button
+                                    type="button"
+                                    wire:click="resetCoreSpices"
+                                    class="text-[11px] font-semibold text-[#B84E26] hover:underline cursor-pointer"
+                                >
+                                    Aktifkan Semua
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+
+                    <div class="bg-white/95 rounded-2xl border border-[#26221E]/10 p-3.5 sm:p-4 shadow-xs space-y-2.5">
+                        <p class="text-[11px] text-[#5A534A] leading-relaxed">
+                            Otomatis masuk mengikuti racikan umum kios (skala per kg daging). <strong class="text-[#26221E]">Klik bahan yang ingin di-skip</strong> (mis. tanpa micin atau tanpa telur) &mdash; otomatis tertulis di catatan WhatsApp.
+                        </p>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            @foreach ($coreSpicePreview as $spice)
+                                @php
+                                    $isSkipped = (bool) $spice['is_skipped'];
+                                    $isOutOfStock = ! $spice['is_available'];
+                                    $chipClasses = match (true) {
+                                        $isSkipped => 'border-dashed border-[#26221E]/20 bg-[#FAF7F2]/60 text-[#5A534A] hover:border-[#2D4235]/40',
+                                        $isOutOfStock => 'border-amber-400 bg-amber-50/90 text-amber-950 ring-1 ring-amber-300/60',
+                                        default => 'border-[#2D4235]/30 bg-[#E8ECE4]/45 text-[#26221E] hover:border-[#B84E26]/40 hover:bg-[#FAF7F2]',
+                                    };
+                                @endphp
+                                <button
+                                    type="button"
+                                    wire:key="core-spice-chip-{{ $spice['slug'] }}"
+                                    wire:click="toggleCoreSpice('{{ $spice['slug'] }}')"
+                                    aria-pressed="{{ $isSkipped ? 'false' : 'true' }}"
+                                    class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer {{ $chipClasses }}"
+                                >
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 {{ $isSkipped ? 'bg-[#26221E]/10 text-[#5A534A]' : ($isOutOfStock ? 'bg-amber-500 text-white' : 'bg-[#2D4235] text-white') }}" aria-hidden="true">
+                                            {{ $isSkipped ? '✕' : ($isOutOfStock ? '!' : '✓') }}
+                                        </span>
+                                        <div class="min-w-0">
+                                            <span class="block text-xs font-bold truncate {{ $isSkipped ? 'line-through opacity-75' : 'text-[#26221E]' }}">
+                                                {{ $spice['name'] }}
+                                            </span>
+                                            <span class="block text-[10px] font-mono {{ $isOutOfStock && ! $isSkipped ? 'text-amber-800 font-semibold' : 'text-[#5A534A]' }}">
+                                                @if ($isSkipped)
+                                                    Di-skip &bull; Klik untuk pakai lagi
+                                                @elseif ($isOutOfStock)
+                                                    Stok habis &bull; Klik untuk skip
+                                                @else
+                                                    {{ $spice['amount_label'] }} &bull; Rp {{ number_format((float) $spice['market_cost'], 0, ',', '.') }}
+                                                @endif
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <span class="text-[9.5px] font-mono font-bold uppercase px-1.5 py-0.5 rounded shrink-0 {{ $isSkipped ? 'bg-[#26221E]/8 text-[#5A534A]' : ($isOutOfStock ? 'bg-amber-200 text-amber-950' : 'bg-white/80 text-[#2D4235] border border-[#2D4235]/15') }}">
+                                        {{ $isSkipped ? 'Skip' : ($isOutOfStock ? 'Habis' : 'Pakai') }}
+                                    </span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+                </fieldset>
+            @endif
+
             <!-- ──────────────────────────────────── -->
-            <!-- 6. Jasa Selepan (Penggilingan Pasar) -->
+            <!-- 7. Jasa Selepan (Penggilingan Pasar) -->
             <!-- ──────────────────────────────────── -->
             <fieldset class="min-w-0 w-full">
                 <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
-                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">6</span>
+                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">7</span>
                     Jasa Selepan (Penggilingan Pasar)
                 </legend>
                 <div class="grid grid-cols-2 gap-2.5">
@@ -684,7 +888,7 @@
                 <!-- ────────────────────────────────────────────────────────────────── -->
                 <!-- MODE BELI BAHAN SAJA: Pilih Bebas Bahan Kios (Tanpa Wajib Tepung!) -->
                 <!-- ────────────────────────────────────────────────────────────────── -->
-                <fieldset x-data="{ catFilter: 'all' }" class="min-w-0 w-full">
+                <fieldset x-data="{ catFilter: @entangle('looseCategoryFilter') }" class="min-w-0 w-full">
                     @php
                         $selectedLooseQty = array_sum($extraItems);
                     @endphp
@@ -710,12 +914,12 @@
                     </div>
 
                     <p class="text-xs text-[#5A534A] mb-3 leading-relaxed">
-                        Tekan tombol <strong class="text-[#26221E]">+</strong> pada bahan apa saja yang ingin Anda beli — bisa daging per kg, tepung, bumbu, telur, atau pelengkap tanpa jasa giling.
+                        Tekan tombol <strong class="text-[#26221E]">+</strong> pada bahan apa saja yang ingin Anda beli — bisa mie soun, saos, kecap, seledri, daging per kg, tepung, bumbu, atau telur tanpa jasa giling.
                     </p>
 
                     <!-- Filter Kategori Cepat -->
                     <div class="flex flex-wrap items-center gap-1.5 mb-3">
-                        @foreach ([['all', 'Semua'], ['daging', 'Daging'], ['tepung', 'Tepung'], ['bumbu', 'Bumbu'], ['pelengkap', 'Telur & Pelengkap']] as [$catKey, $catLabel])
+                        @foreach ([['all', 'Semua'], ['pelengkap_kuah', 'Pelengkap Kuah'], ['daging', 'Daging'], ['tepung', 'Tepung'], ['bumbu', 'Bumbu'], ['pelengkap', 'Telur & Pengenyal']] as [$catKey, $catLabel])
                             <button
                                 type="button"
                                 @click="catFilter = '{{ $catKey }}'"
@@ -735,6 +939,7 @@
                                 $pkgPrice = $extraMat->effectivePackagePrice();
                                 $pkgUnit = $extraMat->effectivePackageUnit();
                                 $pkgWeight = $extraMat->effectivePackageWeight();
+                                $isServingItem = $extraMat->isServingComplement();
                                 $matCatGroup = match (strtolower((string) $extraMat->category)) {
                                     'daging' => 'daging',
                                     'tepung' => 'tepung',
@@ -744,7 +949,7 @@
                             @endphp
                             <div
                                 wire:key="loose-mat-{{ $extraMat->id }}"
-                                x-show="catFilter === 'all' || catFilter === '{{ $matCatGroup }}'"
+                                x-show="catFilter === 'all' || catFilter === '{{ $matCatGroup }}' || (catFilter === 'pelengkap_kuah' && {{ $isServingItem ? 'true' : 'false' }})"
                                 class="p-3 rounded-2xl border transition-all flex items-center justify-between gap-2.5 {{ $extraQty > 0 ? 'border-[#2D4235] bg-[#FAF7F2] shadow-xs ring-1 ring-[#2D4235]/20' : 'border-[#26221E]/10 bg-white/90 hover:bg-white' }}"
                             >
                                 <div class="grow min-w-0">
@@ -786,12 +991,13 @@
                 </fieldset>
             @else
                 <!-- ─────────────────────────────────────────────────────── -->
-                <!-- 7. Bahan Tambahan & Pelengkap Kios (Accordion 1-Klik)  -->
+                <!-- 8. Pelengkap Mangkok & Tambahan Kios (Accordion 1-Klik) -->
                 <!-- ─────────────────────────────────────────────────────── -->
                 <fieldset
                     wire:key="extras-accordion-fieldset"
                     x-data="{
                         openExtras: {{ count($extraItems) > 0 ? 'true' : 'false' }},
+                        extraCat: 'pelengkap_kuah',
                         lastCount: {{ count($extraItems) }},
                         init() {
                             this.$watch('$wire.extraItems', (val) => {
@@ -818,13 +1024,13 @@
                             class="flex-1 min-w-0 flex items-center justify-between gap-3 p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer text-left {{ $selectedExtraTotalQty > 0 ? 'border-[#2D4235]/40 bg-[#FAF7F2] shadow-xs' : 'border-[#26221E]/12 bg-[#FAF7F2]/80 hover:bg-[#FAF7F2] hover:border-[#B84E26]/50' }}"
                         >
                             <div class="flex items-center gap-3 min-w-0">
-                                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#B84E26] text-white text-[11px] font-bold shrink-0">7</span>
+                                <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#B84E26] text-white text-[11px] font-bold shrink-0">8</span>
                                 <div class="min-w-0">
                                     <span class="block text-xs font-bold text-[#26221E] uppercase tracking-wider">
                                         Bahan Tambahan &amp; Pelengkap Kios (Opsional)
                                     </span>
                                     <span class="block text-[11px] text-[#5A534A] mt-0.5 truncate">
-                                        Telur, Sobaso, Merica, Masako &mdash; klik untuk pilih pelengkap
+                                        Mie Soun, Saos, Kecap, Seledri, Sobaso &mdash; klik untuk pilih pelengkap
                                     </span>
                                 </div>
                             </div>
@@ -858,56 +1064,84 @@
                         @endif
                     </div>
 
-                    <!-- Grid Item Pelengkap (Tetap di DOM via x-show agar aman untuk Livewire) -->
+                    <!-- Filter Kategori + Grid Item Pelengkap (Tetap di DOM via x-show agar aman untuk Livewire) -->
                     <div
                         x-show="openExtras"
                         x-transition.opacity.duration.200ms
-                        class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+                        class="mt-3 space-y-2.5"
                         style="{{ count($extraItems) > 0 ? '' : 'display: none;' }}"
                     >
-                        @foreach ($this->availableExtraMaterials as $extraMat)
-                            @php
-                                $extraQty = $extraItems[$extraMat->id] ?? 0;
-                                $pkgPrice = $extraMat->effectivePackagePrice();
-                                $pkgUnit = $extraMat->effectivePackageUnit();
-                                $pkgWeight = $extraMat->effectivePackageWeight();
-                            @endphp
-                            <div wire:key="extra-mat-{{ $extraMat->id }}" class="p-3 rounded-2xl border transition-all flex items-center justify-between gap-2.5 {{ $extraQty > 0 ? 'border-[#2D4235] bg-[#FAF7F2] shadow-xs' : 'border-[#26221E]/10 bg-white/85 hover:bg-white' }}">
-                                <div class="grow min-w-0">
-                                    <div class="font-bold text-xs text-[#26221E] truncate">{{ $extraMat->name }}</div>
-                                    <div class="text-[11px] font-mono text-[#5A534A] mt-0.5">
-                                        Rp {{ number_format($pkgPrice, 0, ',', '.') }} <span class="text-[10px]">/ {{ $pkgUnit }} ({{ '@'.number_format($pkgWeight) }}g)</span>
-                                    </div>
-                                </div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            @foreach ([
+                                ['pelengkap_kuah', 'Pelengkap Kuah'],
+                                ['all', 'Semua'],
+                                ['bumbu_pengenyal', 'Pengenyal & Ekstra Bumbu'],
+                                ['tepung', 'Tepung Ekstra'],
+                            ] as [$tabKey, $tabLabel])
+                                <button
+                                    type="button"
+                                    @click="extraCat = '{{ $tabKey }}'"
+                                    class="px-2.5 py-1 rounded-full text-[10.5px] font-semibold border transition-colors cursor-pointer"
+                                    :class="extraCat === '{{ $tabKey }}' ? 'bg-[#2D4235] text-[#F4EFE6] border-[#2D4235]' : 'bg-white text-[#5A534A] border-[#26221E]/12 hover:border-[#26221E]/30'"
+                                >
+                                    {{ $tabLabel }}
+                                </button>
+                            @endforeach
+                        </div>
 
-                                <!-- Stepper Counter -->
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    @if ($extraQty > 0)
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            @foreach ($this->availableExtraMaterials as $extraMat)
+                                @php
+                                    $extraQty = $extraItems[$extraMat->id] ?? 0;
+                                    $pkgPrice = $extraMat->effectivePackagePrice();
+                                    $pkgUnit = $extraMat->effectivePackageUnit();
+                                    $pkgWeight = $extraMat->effectivePackageWeight();
+                                    $isServingExtra = $extraMat->isServingComplement();
+                                    $extraGroup = strtolower((string) $extraMat->category) === 'tepung'
+                                        ? 'tepung'
+                                        : 'bumbu_pengenyal';
+                                @endphp
+                                <div
+                                    wire:key="extra-mat-{{ $extraMat->id }}"
+                                    x-show="extraCat === 'all' || (extraCat === 'pelengkap_kuah' && {{ $isServingExtra ? 'true' : 'false' }}) || extraCat === '{{ $extraGroup }}'"
+                                    class="p-3 rounded-2xl border transition-all flex items-center justify-between gap-2.5 {{ $extraQty > 0 ? 'border-[#2D4235] bg-[#FAF7F2] shadow-xs' : 'border-[#26221E]/10 bg-white/85 hover:bg-white' }}"
+                                >
+                                    <div class="grow min-w-0">
+                                        <div class="font-bold text-xs text-[#26221E] truncate">{{ $extraMat->name }}</div>
+                                        <div class="text-[11px] font-mono text-[#5A534A] mt-0.5">
+                                            Rp {{ number_format($pkgPrice, 0, ',', '.') }} <span class="text-[10px]">/ {{ $pkgUnit }} ({{ '@'.number_format($pkgWeight) }}g)</span>
+                                        </div>
+                                    </div>
+
+                                    <!-- Stepper Counter -->
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        @if ($extraQty > 0)
+                                            <button
+                                                type="button"
+                                                wire:click="decrementExtra({{ $extraMat->id }})"
+                                                aria-label="Kurangi {{ $extraMat->name }}"
+                                                class="w-9 h-9 rounded-full bg-[#EAE3D5] hover:bg-[#D8E0D3] text-[#26221E] font-bold text-sm flex items-center justify-center transition-colors shadow-2xs cursor-pointer"
+                                                title="Kurangi"
+                                            >
+                                                -
+                                            </button>
+                                            <span class="font-mono font-bold text-xs text-[#2D4235] px-1 tabular-nums">
+                                                {{ $extraQty }}
+                                            </span>
+                                        @endif
                                         <button
                                             type="button"
-                                            wire:click="decrementExtra({{ $extraMat->id }})"
-                                            aria-label="Kurangi {{ $extraMat->name }}"
-                                            class="w-9 h-9 rounded-full bg-[#EAE3D5] hover:bg-[#D8E0D3] text-[#26221E] font-bold text-sm flex items-center justify-center transition-colors shadow-2xs cursor-pointer"
-                                            title="Kurangi"
+                                            wire:click="incrementExtra({{ $extraMat->id }})"
+                                            aria-label="Tambah {{ $extraMat->name }}"
+                                            class="w-9 h-9 rounded-full bg-[#2D4235] hover:bg-[#B84E26] text-white font-bold text-sm flex items-center justify-center transition-colors shadow-2xs cursor-pointer"
+                                            title="Tambah"
                                         >
-                                            -
+                                            +
                                         </button>
-                                        <span class="font-mono font-bold text-xs text-[#2D4235] px-1 tabular-nums">
-                                            {{ $extraQty }}
-                                        </span>
-                                    @endif
-                                    <button
-                                        type="button"
-                                        wire:click="incrementExtra({{ $extraMat->id }})"
-                                        aria-label="Tambah {{ $extraMat->name }}"
-                                        class="w-9 h-9 rounded-full bg-[#2D4235] hover:bg-[#B84E26] text-white font-bold text-sm flex items-center justify-center transition-colors shadow-2xs cursor-pointer"
-                                        title="Tambah"
-                                    >
-                                        +
-                                    </button>
+                                    </div>
                                 </div>
-                            </div>
-                        @endforeach
+                            @endforeach
+                        </div>
                     </div>
                 </fieldset>
             @endif
@@ -997,7 +1231,7 @@
                                 @if ($startType === 'ingredients_only')
                                     {{ count($breakdown) }} Jenis
                                 @else
-                                    {{ $flourType }}
+                                    {{ $this->activeFlourSummary(false) }}
                                 @endif
                             </span>
                         </div>
@@ -1116,6 +1350,17 @@
                                 </div>
                             @endforeach
                         </div>
+                        @php
+                            $skippedSpiceNames = $startType !== 'ingredients_only'
+                                ? collect($coreSpicePreview)->where('is_skipped', true)->pluck('name')->all()
+                                : [];
+                        @endphp
+                        @if ($skippedSpiceNames !== [])
+                            <div class="mt-2 px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-[10.5px] text-amber-100 leading-snug">
+                                <span class="font-bold text-amber-200">Catatan Racikan:</span>
+                                Tanpa {{ implode(', ', $skippedSpiceNames) }}
+                            </div>
+                        @endif
                     @endif
                 </div>
 
@@ -1321,6 +1566,14 @@
                                 </svg>
                                 <span>Buka WhatsApp &amp; Kirim Rincian</span>
                             </a>
+
+                            <button
+                                type="button"
+                                wire:click="startFollowUpPelengkapOrder"
+                                class="w-full py-2.5 px-4 rounded-xl bg-[#FAF7F2] hover:bg-[#EAE3D5] border border-[#2D4235]/25 text-[#2D4235] font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                                <span>+ Belanja Pelengkap Lagi (Mie, Saos, Kecap, Seledri)</span>
+                            </button>
 
                             <div class="grid grid-cols-2 gap-2.5">
                                 <a

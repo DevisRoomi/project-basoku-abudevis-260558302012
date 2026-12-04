@@ -113,7 +113,7 @@
                         $catLower === 'pelengkap' => [
                             'monogram' => 'PL',
                             'title' => 'Pelengkap & Tambahan',
-                            'desc' => 'Telur pengikat adonan, pengenyal bakso, dan penyedap rasa pasar',
+                            'desc' => 'Telur, micin, masako, pengenyal, serta pelengkap kuah (mie soun, saos, kecap, daun seledri)',
                         ],
                         default => [
                             'monogram' => strtoupper(mb_substr($catLower, 0, 2)),
@@ -163,18 +163,16 @@
                                 $pkgUnitLower = strtolower($material->effectivePackageUnit());
                                 if ($pkgUnitLower === 'kg') {
                                     $mainUnitLabel = '/ kg';
-                                } elseif (in_array($pkgUnitLower, ['pack', 'bks', 'bungkus'])) {
-                                    $mainUnitLabel = '/ pack (' . number_format($material->effectivePackageWeight(), 0, ',', '.') . ' g)';
-                                } elseif ($pkgUnitLower === 'sachet') {
-                                    $mainUnitLabel = '/ sachet (' . number_format($material->effectivePackageWeight(), 0, ',', '.') . ' g)';
+                                } elseif (in_array($pkgUnitLower, ['pack', 'bks', 'bungkus', 'sachet', 'botol', 'pouch', 'ikat'], true)) {
+                                    $mainUnitLabel = '/ '.$pkgUnitLower.' (' . number_format($material->effectivePackageWeight(), 0, ',', '.') . ' g)';
                                 } elseif ($pkgUnitLower === 'butir') {
                                     $mainUnitLabel = '/ butir';
                                 } else {
                                     $mainUnitLabel = '/ ' . $material->effectivePackageUnit();
                                 }
 
-                                // Badge harga dasar per gram atau per butir/sachet sesuai mode jual
-                                if ($material->isUnitBased() || $pkgUnitLower === 'butir' || $pkgUnitLower === 'sachet') {
+                                // Badge harga dasar per gram atau per butir/sachet/ikat/botol/pouch sesuai mode jual
+                                if ($material->isUnitBased() || in_array($pkgUnitLower, ['butir', 'sachet', 'ikat', 'botol', 'pouch'], true)) {
                                     $baseBadge = 'Rp ' . number_format($packagePrice, 0, ',', '.') . ' / ' . $pkgUnitLower;
                                 } else {
                                     $baseBadge = 'Rp ' . number_format($material->effectivePricePerGram(), 0, ',', '.') . ' / g';

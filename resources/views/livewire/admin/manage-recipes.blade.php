@@ -97,9 +97,12 @@
                     $flourPct = round($normFlourRatio * 100, 1);
                     $spicePct = round($normSpiceRatio * 100, 1);
 
-                    // Simulasi kebutuhan per 1 kg daging (ternormalisasi terhadap meat_ratio)
-                    $simGarlicGram = 1000 * ($normSpiceRatio * 0.6);
-                    $simSaltGram = 1000 * ($normSpiceRatio * 0.4);
+                    // Simulasi kebutuhan seluruh bumbu inti aktif per 1 kg daging (satu sumber kebenaran dengan kalkulator)
+                    $simSeasonings = \App\Models\RecipeFormula::simulateCoreSeasoningsPerKg(
+                        (float) $formula->meat_ratio,
+                        (float) $formula->spice_ratio,
+                        $materials
+                    );
                 @endphp
 
                 <div wire:key="formula-card-{{ $formula->id }}" class="bg-[#FAF7F2] rounded-3xl p-6 sm:p-7 border border-[#26221E]/10 shadow-sm flex flex-col justify-between hover:border-[#8B231A]/30 transition-all duration-200">
@@ -164,15 +167,20 @@
                             <!-- Rasio Bumbu -->
                             <div>
                                 <div class="flex justify-between items-center text-[11px] mb-1">
-                                    <span class="font-bold text-[#26221E]">Rasio Bumbu (Bawang & Garam)</span>
+                                    <span class="font-bold text-[#26221E]">Rasio Bumbu Inti ({{ count($simSeasonings) }} Bahan)</span>
                                     <span class="font-mono font-bold text-[#2D4235]">{{ number_format($formula->spice_ratio, 4) }} ({{ $spicePct }}%)</span>
                                 </div>
                                 <div class="w-full bg-[#E5DFD5] h-2 rounded-full overflow-hidden">
                                     <div class="bg-[#2D4235] h-2 rounded-full" style="width: {{ min(100, max(6, $spicePct * 5)) }}%"></div>
                                 </div>
-                                <span class="text-[10.5px] text-[#5A534A] mt-1 block">
-                                    Per 1 kg daging &mdash; Bawang putih: <strong class="font-semibold text-[#26221E] font-mono">{{ number_format($simGarlicGram, 1, ',', '.') }}g</strong> &bull; Garam: <strong class="font-semibold text-[#26221E] font-mono">{{ number_format($simSaltGram, 1, ',', '.') }}g</strong>
-                                </span>
+                                <div class="mt-2 flex flex-wrap gap-1">
+                                    @foreach ($simSeasonings as $simRow)
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF7F2] border border-[#26221E]/10 text-[10px] text-[#5A534A]">
+                                            <span>{{ $simRow['name'] }}:</span>
+                                            <strong class="font-mono font-semibold text-[#26221E]">{{ $simRow['amount_label'] }}</strong>
+                                        </span>
+                                    @endforeach
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -389,15 +397,27 @@
                             </span>
                         </div>
                         <div class="text-[#5A534A] flex justify-between">
-                            <span>Bawang Putih (60% bumbu):</span>
+                            <span>Bawang Putih (acuan 30g/kg @ 5%):</span>
                             <span class="font-mono font-bold text-[#26221E]">
                                 <span x-text="(1000 * normRatio(spiceVal) * 0.6).toFixed(1)">{{ number_format(1000 * (float) $spice_ratio * 0.6, 1) }}</span> gram
                             </span>
                         </div>
                         <div class="text-[#5A534A] flex justify-between">
-                            <span>Garam Kasar (40% bumbu):</span>
+                            <span>Garam Kasar (acuan 20g/kg @ 5%):</span>
                             <span class="font-mono font-bold text-[#26221E]">
                                 <span x-text="(1000 * normRatio(spiceVal) * 0.4).toFixed(1)">{{ number_format(1000 * (float) $spice_ratio * 0.4, 1) }}</span> gram
+                            </span>
+                        </div>
+                        <div class="text-[#5A534A] flex justify-between">
+                            <span>Bawang Goreng (acuan 30g/kg @ 5%):</span>
+                            <span class="font-mono font-bold text-[#26221E]">
+                                <span x-text="((normRatio(spiceVal) / 0.05) * 30).toFixed(1)">{{ number_format(((float) $spice_ratio / 0.05) * 30, 1) }}</span> gram
+                            </span>
+                        </div>
+                        <div class="text-[#5A534A] flex justify-between">
+                            <span>Skala Bumbu Inti (Micin, Masako, Lada, Telur):</span>
+                            <span class="font-mono font-bold text-[#2D4235]">
+                                <span x-text="(normRatio(spiceVal) / 0.05).toFixed(2)">{{ number_format((float) $spice_ratio / 0.05, 2) }}</span>&times;
                             </span>
                         </div>
                     </div>

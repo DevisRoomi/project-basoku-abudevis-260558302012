@@ -16,7 +16,36 @@ class Material extends Model
     public const CACHE_KEY = 'basoku.materials.all';
 
     /**
-     * Slug kanonik untuk 8 bahan inti yang dirujuk langsung oleh Kalkulator Racikan.
+     * Slug struktural wajib (daging & tepung) yang selalu berstatus Inti Sistem dan tidak bisa dilepas/dihapus.
+     *
+     * @var list<string>
+     */
+    public const STRUCTURAL_CORE_SLUGS = [
+        'daging-sapi',
+        'daging-ayam',
+        'tepung-tapioka',
+        'tepung-probakso',
+        'tepung-terigu',
+        'tepung-sagu',
+    ];
+
+    /**
+     * Urutan prioritas bumbu & pengikat inti bawaan racikan umum pasar.
+     *
+     * @var list<string>
+     */
+    public const DEFAULT_SEASONING_SLUGS = [
+        'bawang-putih-kupas',
+        'bawang-merah-goreng',
+        'garam-kasar',
+        'micin-sasa',
+        'penyedap-masako',
+        'merica-bubuk-sachet',
+        'telur-ayam',
+    ];
+
+    /**
+     * Daftar lengkap slug inti bawaan (struktural + 7 bumbu racikan umum).
      *
      * @var list<string>
      */
@@ -28,7 +57,26 @@ class Material extends Model
         'tepung-terigu',
         'tepung-sagu',
         'bawang-putih-kupas',
+        'bawang-merah-goreng',
         'garam-kasar',
+        'micin-sasa',
+        'penyedap-masako',
+        'merica-bubuk-sachet',
+        'telur-ayam',
+    ];
+
+    /**
+     * Daftar slug pelengkap penyajian/kuah mangkok bakso agar mudah dikelompokkan di UI.
+     *
+     * @var list<string>
+     */
+    public const SERVING_COMPLEMENT_SLUGS = [
+        'mie-soun-putih-standar',
+        'mie-soun-putih-besar',
+        'saos-bakso',
+        'kecap-manis',
+        'daun-seledri',
+        'bawang-merah-goreng',
     ];
 
     /**
@@ -54,6 +102,8 @@ class Material extends Model
         'package_price',
         'price',
         'is_available',
+        'is_core',
+        'core_dose_per_kg',
     ];
 
     protected static function booted(): void
@@ -61,6 +111,12 @@ class Material extends Model
         static::creating(function (Material $material): void {
             if (empty($material->slug)) {
                 $material->slug = self::generateUniqueSlug((string) $material->name);
+            }
+        });
+
+        static::saving(function (Material $material): void {
+            if ($material->isStructuralCoreMaterial()) {
+                $material->is_core = true;
             }
         });
 
@@ -131,11 +187,66 @@ class Material extends Model
     }
 
     /**
-     * Apakah bahan ini termasuk 8 bahan inti kalkulator yang sebaiknya dinonaktifkan (bukan dihapus permanen).
+     * Apakah bahan ini adalah bahan struktural wajib (2 daging + 4 tepung) yang tidak bisa dilepas dari status Inti.
+     */
+    public function isStructuralCoreMaterial(): bool
+    {
+        return in_array((string) $this->slug, self::STRUCTURAL_CORE_SLUGS, true);
+    }
+
+    /**
+     * Apakah bahan ini berstatus Inti (struktural wajib atau ditandai admin auto-masuk racikan umum).
      */
     public function isCoreMaterial(): bool
     {
-        return in_array((string) $this->slug, self::CORE_SLUGS, true);
+        if ($this->isStructuralCoreMaterial()) {
+            return true;
+        }
+
+        return (bool) ($this->is_core ?? false);
+    }
+
+    /**
+     * Apakah bahan ini termasuk bumbu/pengikat/penyedap inti yang otomatis masuk di racikan umum (dan bisa di-skip).
+     */
+    public function isCoreSeasoningMaterial(): bool
+    {
+        if ($this->isStructuralCoreMaterial()) {
+            return false;
+        }
+
+        if (in_array(strtolower((string) $this->category), ['daging', 'tepung'], true)) {
+            return false;
+        }
+
+        return (bool) ($this->is_core ?? false);
+    }
+
+    /**
+     * Apakah bahan ini termasuk pelengkap penyajian/kuah mangkok bakso (mie soun, saos, kecap, seledri, bawang goreng).
+     */
+    public function isServingComplement(): bool
+    {
+        return in_array((string) $this->slug, self::SERVING_COMPLEMENT_SLUGS, true);
+    }
+
+    /**
+     * Takaran acuan per 1 kg daging (gram untuk curah/kemasan, atau jumlah satuan untuk eceran satuan).
+     */
+    public function effectiveCoreDosePerKg(): float
+    {
+        $configured = (float) ($this->core_dose_per_kg ?? 0);
+        if ($configured > 0) {
+            return $configured;
+        }
+
+        return match ((string) $this->slug) {
+            'bawang-putih-kupas', 'bawang-merah-goreng' => 30.0,
+            'garam-kasar' => 20.0,
+            'penyedap-masako' => 2.0,
+            'micin-sasa', 'merica-bubuk-sachet', 'telur-ayam' => 1.0,
+            default => $this->isUnitBased() ? 1.0 : 20.0,
+        };
     }
 
     /**
@@ -281,6 +392,8 @@ class Material extends Model
             'package_price' => 'decimal:2',
             'price' => 'decimal:2',
             'is_available' => 'boolean',
+            'is_core' => 'boolean',
+            'core_dose_per_kg' => 'decimal:2',
         ];
     }
 

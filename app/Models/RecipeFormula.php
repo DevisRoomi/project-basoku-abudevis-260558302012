@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -123,6 +124,118 @@ class RecipeFormula extends Model
     public static function normalizedFlourRatio(float $meatRatio, float $flourRatio): float
     {
         return $meatRatio > 0 ? max(0.0, $flourRatio / $meatRatio) : max(0.0, $flourRatio);
+    }
+
+    /**
+     * Faktor skala bumbu relatif terhadap acuan dasar 5% (0.05) per 1 kg daging.
+     * Contoh: Enak (0.05) -> 1.0x, Seimbang (0.08) -> 1.6x, Ekonomis (0.12) -> 2.4x.
+     */
+    public static function spiceScaleFactor(float $normalizedSpiceRatio): float
+    {
+        return round(max(0.0, $normalizedSpiceRatio) / 0.05, 6);
+    }
+
+    /**
+     * Ambil urutan rapi seluruh bahan bumbu/pengikat inti aktif dari koleksi Material
+     * (7 bumbu standar pasar di depan, diikuti bahan inti kustom yang diaktifkan admin).
+     *
+     * @param  EloquentCollection<int, Material>  $materials
+     * @return Collection<int, Material>
+     */
+    public static function orderedCoreSeasonings(EloquentCollection $materials): Collection
+    {
+        $priorityOrder = array_flip(Material::DEFAULT_SEASONING_SLUGS);
+
+        return $materials
+            ->filter(fn (Material $material): bool => $material->isCoreSeasoningMaterial())
+            ->sortBy(function (Material $material) use ($priorityOrder): string {
+                $slug = (string) $material->slug;
+                $rank = $priorityOrder[$slug] ?? 99;
+
+                return sprintf('%02d|%s', $rank, strtolower((string) $material->name));
+            })
+            ->values();
+    }
+
+    /**
+     * Definisi fallback 7 bumbu racikan umum jika tabel materials sedang kosong.
+     *
+     * @return list<array{slug: string, name: string, selling_mode: string, dose_per_kg: float, unit: string, package_weight: float, package_price: float, price_per_gram: float}>
+     */
+    public static function fallbackCoreSeasonings(): array
+    {
+        return [
+            ['slug' => 'bawang-putih-kupas', 'name' => 'Bawang Putih Kupas', 'selling_mode' => 'curah', 'dose_per_kg' => 30.0, 'unit' => 'Pack', 'package_weight' => 100.0, 'package_price' => 4000.0, 'price_per_gram' => 40.0],
+            ['slug' => 'bawang-merah-goreng', 'name' => 'Bawang Merah Goreng', 'selling_mode' => 'curah', 'dose_per_kg' => 30.0, 'unit' => 'Pack', 'package_weight' => 100.0, 'package_price' => 8000.0, 'price_per_gram' => 80.0],
+            ['slug' => 'garam-kasar', 'name' => 'Garam Kasar', 'selling_mode' => 'curah', 'dose_per_kg' => 20.0, 'unit' => 'Pack', 'package_weight' => 250.0, 'package_price' => 1500.0, 'price_per_gram' => 6.0],
+            ['slug' => 'micin-sasa', 'name' => 'Micin Sasa (MSG)', 'selling_mode' => 'satuan', 'dose_per_kg' => 1.0, 'unit' => 'Sachet', 'package_weight' => 14.0, 'package_price' => 1000.0, 'price_per_gram' => 71.43],
+            ['slug' => 'penyedap-masako', 'name' => 'Penyedap Masako', 'selling_mode' => 'satuan', 'dose_per_kg' => 2.0, 'unit' => 'Sachet', 'package_weight' => 9.0, 'package_price' => 500.0, 'price_per_gram' => 55.56],
+            ['slug' => 'merica-bubuk-sachet', 'name' => 'Merica Bubuk Sachet', 'selling_mode' => 'satuan', 'dose_per_kg' => 1.0, 'unit' => 'Sachet', 'package_weight' => 4.0, 'package_price' => 1000.0, 'price_per_gram' => 250.0],
+            ['slug' => 'telur-ayam', 'name' => 'Telur Ayam', 'selling_mode' => 'satuan', 'dose_per_kg' => 1.0, 'unit' => 'Butir', 'package_weight' => 60.0, 'package_price' => 2500.0, 'price_per_gram' => 41.67],
+        ];
+    }
+
+    /**
+     * Simulasi takaran seluruh bumbu inti aktif untuk acuan 1 kg daging (dipakai di panel admin /admin/resep).
+     *
+     * @param  EloquentCollection<int, Material>|null  $materials
+     * @return list<array{slug: string, name: string, amount_label: string}>
+     */
+    public static function simulateCoreSeasoningsPerKg(float $meatRatio, float $spiceRatio, ?EloquentCollection $materials = null): array
+    {
+        $normalizedSpice = self::normalizedSpiceRatio($meatRatio, $spiceRatio);
+        $spiceScale = self::spiceScaleFactor($normalizedSpice);
+        $pool = $materials ?? Material::cachedAll();
+        $coreSeasonings = self::orderedCoreSeasonings($pool);
+
+        $rows = [];
+
+        if ($coreSeasonings->isNotEmpty()) {
+            foreach ($coreSeasonings as $material) {
+                $dosePerKg = $material->effectiveCoreDosePerKg();
+                if ($material->isUnitBased()) {
+                    $qty = ($spiceScale > 0.0 && $dosePerKg > 0.0)
+                        ? max(1, (int) ceil(round($dosePerKg * $spiceScale, 6)))
+                        : 0;
+                    $amountLabel = $qty.' '.$material->effectivePackageUnit();
+                } else {
+                    $grams = round($dosePerKg * $spiceScale, 1);
+                    $amountLabel = ((float) ((int) $grams) === $grams
+                        ? number_format($grams, 0, ',', '.')
+                        : number_format($grams, 1, ',', '.')).'g';
+                }
+
+                $rows[] = [
+                    'slug' => (string) $material->slug,
+                    'name' => (string) $material->name,
+                    'amount_label' => $amountLabel,
+                ];
+            }
+
+            return $rows;
+        }
+
+        foreach (self::fallbackCoreSeasonings() as $spec) {
+            if ($spec['selling_mode'] === 'satuan') {
+                $qty = ($spiceScale > 0.0 && $spec['dose_per_kg'] > 0.0)
+                    ? max(1, (int) ceil(round($spec['dose_per_kg'] * $spiceScale, 6)))
+                    : 0;
+                $amountLabel = $qty.' '.$spec['unit'];
+            } else {
+                $grams = round($spec['dose_per_kg'] * $spiceScale, 1);
+                $amountLabel = ((float) ((int) $grams) === $grams
+                    ? number_format($grams, 0, ',', '.')
+                    : number_format($grams, 1, ',', '.')).'g';
+            }
+
+            $rows[] = [
+                'slug' => $spec['slug'],
+                'name' => $spec['name'],
+                'amount_label' => $amountLabel,
+            ];
+        }
+
+        return $rows;
     }
 
     /**

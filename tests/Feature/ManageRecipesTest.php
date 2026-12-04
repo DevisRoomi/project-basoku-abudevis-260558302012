@@ -122,16 +122,15 @@ class ManageRecipesTest extends TestCase
 
     public function test_calculator_responds_dynamically_to_formula_ratio_changes(): void
     {
-        // Kondisi awal (seimbang resmi 1:1):
-        // 500g daging sapi (140/g = 70.000)
-        // Tepung 500g (flour_ratio 1.0, 18/g = 9.000)
-        // Bawang 24g (40/g = 960), Garam 16g (6/g = 96)
-        // Selepan 7.500 -> Total: 87.556.0
+        // Kondisi awal (seimbang resmi 1:1, default campur Tapioka + Sagu 1:1 + 7 bumbu inti):
+        // 500g daging sapi (70.000) + 250g tapioka (4.500) + 250g sagu (6.000)
+        // + 7 bumbu inti skala 1.6x (bawang putih 960, bawang goreng 1.920, garam 96, micin 1.000, masako 1.000, merica 1.000, telur 2.500 = 8.476)
+        // + Selepan 7.500 -> Total: 96.476.0
         Livewire::test(RecipeCalculator::class)
             ->set('preference', 'seimbang')
-            ->assertSet('totalProportionalCost', 87556.0);
+            ->assertSet('totalProportionalCost', 96476.0);
 
-        // Ubah flour_ratio dari 1.0000 (500g) menjadi 0.3000 (150g -> 150*18 = 2.700, selisih -6.300)
+        // Ubah flour_ratio dari 1.0000 (500g total -> 10.500) menjadi 0.3000 (150g total: 75g tapioka 1.350 + 75g sagu 1.800 = 3.150, selisih -7.350)
         $formula = RecipeFormula::where('code', 'seimbang')->first();
         $formula->update([
             'flour_ratio' => 0.3000,
@@ -140,7 +139,7 @@ class ManageRecipesTest extends TestCase
         // Kalkulator langsung merespons perubahan dari basis data
         Livewire::test(RecipeCalculator::class)
             ->set('preference', 'seimbang')
-            ->assertSet('totalProportionalCost', 81256.0);
+            ->assertSet('totalProportionalCost', 89126.0);
     }
 
     public function test_calculator_hides_simulation_warning_when_formula_is_not_simulation(): void
@@ -202,7 +201,7 @@ class ManageRecipesTest extends TestCase
         Livewire::test(RecipeCalculator::class)
             ->set('meatWeight', 500)
             ->set('preference', 'enak')
-            ->assertSet('totalProportionalCost', 79960.0);
+            ->assertSet('totalProportionalCost', 86460.0);
     }
 
     public function test_admin_can_update_ratios_using_indonesian_comma_decimals_and_no_tilde_rendered(): void

@@ -98,7 +98,21 @@
                             <tr wire:key="material-row-{{ $material->id }}" class="hover:bg-[#FAF6F0]/40 transition-colors">
                                 <!-- Kolom 1: Nama Bahan -->
                                 <td class="py-4 px-5 font-bold text-sm">
-                                    {{ $material->name }}
+                                    <span>{{ $material->name }}</span>
+                                    @if ($material->isCoreSeasoningMaterial())
+                                        @php
+                                            $doseVal = $material->effectiveCoreDosePerKg();
+                                            $doseFormatted = ((float) ((int) $doseVal) === $doseVal)
+                                                ? number_format($doseVal, 0, ',', '.')
+                                                : number_format($doseVal, 1, ',', '.');
+                                            $doseUnitLabel = $material->isUnitBased()
+                                                ? strtolower($material->effectivePackageUnit())
+                                                : 'g';
+                                        @endphp
+                                        <span class="block text-[10px] font-mono font-normal text-emerald-800/80 mt-0.5">
+                                            Auto-racikan &bull; {{ $doseFormatted }} {{ $doseUnitLabel }}/kg daging
+                                        </span>
+                                    @endif
                                 </td>
 
                                 <!-- Kolom 2: Kategori -->
@@ -181,13 +195,25 @@
                                             <span>Edit</span>
                                         </button>
 
-                                        @if ($material->isCoreMaterial())
+                                        @if ($material->isStructuralCoreMaterial())
                                             <span
-                                                title="Bahan inti kalkulator tidak dapat dihapus permanen. Ubah status menjadi Habis bila kosong."
+                                                title="Bahan struktural wajib kalkulator (Daging/Tepung) selalu berstatus Inti dan tidak dapat dihapus permanen. Ubah status menjadi Habis bila kosong."
                                                 class="inline-flex items-center px-2 py-1.5 rounded-lg bg-[#FAF6F0] text-[#161210]/45 font-mono text-[10px] font-bold border border-[#161210]/10 select-none"
                                             >
                                                 Inti
                                             </span>
+                                        @elseif ($material->isCoreSeasoningMaterial())
+                                            <button
+                                                type="button"
+                                                wire:click="toggleCoreStatus({{ $material->id }})"
+                                                wire:confirm="Lepas status Bahan Inti untuk '{{ $material->name }}'? Bahan ini tidak akan otomatis masuk racikan umum kalkulator."
+                                                wire:loading.attr="disabled"
+                                                wire:target="toggleCoreStatus({{ $material->id }})"
+                                                title="Bahan inti racikan umum (auto-masuk di kalkulator). Klik untuk ubah menjadi bahan tambahan biasa."
+                                                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-amber-100 text-emerald-800 hover:text-amber-900 font-mono text-[10px] font-bold border border-emerald-200 hover:border-amber-300 transition-colors cursor-pointer disabled:opacity-50"
+                                            >
+                                                <span>Inti</span>
+                                            </button>
                                         @else
                                             <button
                                                 type="button"
@@ -268,12 +294,14 @@
                 <form
                     wire:submit.prevent="save"
                     x-data="{
+                        categoryVal: @entangle('category'),
                         sellingMode: @entangle('selling_mode'),
                         packageUnit: @entangle('package_unit'),
                         packageWeight: @entangle('package_weight'),
                         packagePrice: @entangle('package_price'),
                         basePrice: @entangle('price'),
                         manualOverride: @entangle('manualPriceOverride'),
+                        isCoreVal: @entangle('is_core'),
                         parseNum(val) {
                             if (val === null || val === undefined) return NaN;
                             let cleaned = String(val).trim().replace(/\s+/g, '');
@@ -333,6 +361,7 @@
                             <select
                                 id="material-category"
                                 wire:model="category"
+                                x-model="categoryVal"
                                 class="w-full rounded-xl border-2 border-[#161210]/10 bg-white px-3 py-2.5 text-xs sm:text-sm font-medium text-[#161210] focus:outline-none focus:border-[#C83B2B] focus:ring-2 focus:ring-[#C83B2B]/20 transition-all cursor-pointer"
                             >
                                 <option value="daging">Daging</option>
@@ -529,8 +558,8 @@
                         @enderror
                     </div>
 
-                    <!-- Field 4: Status Ketersediaan (Checkbox) -->
-                    <div class="pt-2">
+                    <!-- Field 4: Status Ketersediaan & Status Bahan Inti -->
+                    <div class="pt-2 space-y-3">
                         <label class="flex items-center gap-3 p-3 rounded-xl border border-[#161210]/10 bg-white cursor-pointer hover:bg-[#FAF6F0]/50 transition-colors">
                             <input
                                 id="material-is-available"
@@ -548,6 +577,59 @@
                                 </span>
                             </div>
                         </label>
+
+                        @if ($isStructuralCore)
+                            <div class="p-3 rounded-xl border border-[#2D4235]/20 bg-[#E8ECE4]/60 text-[11px] text-[#2D4235]">
+                                <span class="font-bold block">Inti Sistem (Daging / Tepung Utama)</span>
+                                <span class="text-[#2D4235]/80">Bahan struktural kalkulator selalu berstatus Inti dan tidak dapat dihapus permanen. Ubah status menjadi Habis bila stok kosong.</span>
+                            </div>
+                        @else
+                            <div x-show="categoryVal !== 'daging' && categoryVal !== 'tepung'" class="rounded-xl border border-[#161210]/10 bg-white p-3 space-y-3">
+                                <label class="flex items-start gap-3 cursor-pointer">
+                                    <input
+                                        id="material-is-core"
+                                        name="is_core"
+                                        type="checkbox"
+                                        wire:model.live="is_core"
+                                        x-model="isCoreVal"
+                                        class="w-4 h-4 mt-0.5 rounded text-[#2D4235] focus:ring-[#2D4235]/30 border-[#161210]/25"
+                                    >
+                                    <div>
+                                        <span class="text-xs font-bold text-[#161210] block">
+                                            Bahan Inti Racikan Umum (Auto-Masuk di Kalkulator)
+                                        </span>
+                                        <span class="text-[10px] text-[#161210]/60 block leading-relaxed">
+                                            Otomatis masuk ke daftar bumbu standar kalkulator (tetap bisa di-skip 1-klik oleh pembeli) dan terlindung dari hapus permanen.
+                                        </span>
+                                    </div>
+                                </label>
+
+                                <div x-show="isCoreVal" class="pt-2.5 border-t border-[#161210]/10">
+                                    <label for="material-core-dose" class="block text-[11px] font-bold uppercase tracking-wider text-[#161210] mb-1">
+                                        Takaran Acuan per 1 kg Daging (Racikan Enak)
+                                    </label>
+                                    <div class="relative">
+                                        <input
+                                            type="text"
+                                            inputmode="decimal"
+                                            id="material-core-dose"
+                                            wire:model="core_dose_per_kg"
+                                            placeholder="Contoh: 30 atau 1"
+                                            class="w-full rounded-xl border-2 border-[#161210]/10 bg-[#FAF6F0]/60 px-3 py-2 pr-28 text-xs font-mono font-bold text-[#161210] focus:outline-none focus:border-[#2D4235] focus:bg-white transition-all"
+                                        >
+                                        <span class="absolute inset-y-0 right-0 pr-3 flex items-center text-[10.5px] font-mono text-[#161210]/60">
+                                            <span x-text="sellingMode === 'satuan' ? String(packageUnit || 'satuan').toLowerCase() + ' / kg' : 'gram / kg'"></span>
+                                        </span>
+                                    </div>
+                                    <span class="block text-[10px] text-[#161210]/55 mt-1">
+                                        Otomatis ikut skala saat pembeli mengubah berat daging atau rasio bumbu di Formula Resep.
+                                    </span>
+                                    @error('core_dose_per_kg')
+                                        <p class="text-[11px] text-[#C83B2B] mt-1 font-medium">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            </div>
+                        @endif
                     </div>
 
                     <!-- Footer Tombol Aksi -->

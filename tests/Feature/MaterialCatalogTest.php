@@ -90,6 +90,12 @@ class MaterialCatalogTest extends TestCase
             ])
             ->assertSee('Telur Ayam')
             ->assertSee('Pengenyal Sobaso')
-            ->assertSee('Penyedap Masako');
+            ->assertSee('Penyedap Masako')
+            ->assertSee('Micin Sasa (MSG)')
+            ->assertSee('Mie Soun Putih (Standar)')
+            ->assertSee('Mie Soun Putih (Besar)')
+            ->assertSee('Saos Bakso / Sambal')
+            ->assertSee('Kecap Manis')
+            ->assertSee('Daun Seledri');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\Material;
 use App\Models\RecipeFormula;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -187,9 +188,11 @@ class ManageRecipes extends Component
     public function render(): View
     {
         $formulas = RecipeFormula::orderBy('id')->get();
+        $materials = Material::cachedAll();
 
         return view('livewire.admin.manage-recipes', [
             'formulas' => $formulas,
+            'materials' => $materials,
         ]);
     }
 }
