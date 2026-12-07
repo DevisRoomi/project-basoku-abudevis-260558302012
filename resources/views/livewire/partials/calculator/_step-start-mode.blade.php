@@ -321,7 +321,7 @@
                         </div>
 
                         <!-- Preset Buttons (Snap Weights) -->
-                        <div class="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-[#26221E]/10">
+                        <div class="grid grid-cols-2 min-[380px]:grid-cols-4 gap-2 mt-3 pt-3 border-t border-[#26221E]/10">
                             @foreach ([500, 1000, 2000, 3000] as $preset)
                                 <button
                                     type="button"
@@ -359,7 +359,7 @@
                         </div>
 
                         <!-- Budget Quick Presets -->
-                        <div class="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-[#26221E]/10">
+                        <div class="grid grid-cols-2 min-[380px]:grid-cols-4 gap-2 mt-3 pt-3 border-t border-[#26221E]/10">
                             @foreach ([100000, 150000, 200000, 300000] as $presetBudget)
                                 <button
                                     type="button"

@@ -5,7 +5,7 @@
             <span class="text-[11px] font-bold uppercase tracking-wider text-[#B84E26]">
                 Panel Pengelola Pasar
             </span>
-            <h1 class="text-lg sm:text-2xl font-bold text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+            <h1 class="text-lg sm:text-2xl font-bold text-[#26221E] font-serif">
                 Selamat Datang di Dasbor Admin BASOKU
             </h1>
         </div>
@@ -39,7 +39,7 @@
                     </svg>
                     Pusat Analitik & Intelijen Pasar
                 </div>
-                <h2 class="text-2xl sm:text-3xl font-extrabold text-[#26221E] tracking-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-[#26221E] tracking-tight font-serif">
                     Ringkasan Kinerja Bisnis & Resep Bakso
                 </h2>
                 <p class="text-sm text-[#5A534A] mt-2 leading-relaxed font-sans">
@@ -161,7 +161,7 @@
                             <span class="text-[10px] font-bold uppercase tracking-wider text-[#B84E26]">
                                 Distribusi Resep
                             </span>
-                            <h3 class="text-lg sm:text-xl font-bold text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <h3 class="text-lg sm:text-xl font-bold text-[#26221E] font-serif">
                                 Karakter Adonan Pilihan
                             </h3>
                             <p class="text-xs text-[#5A534A] mt-1">
@@ -213,7 +213,7 @@
                             <span class="text-[10px] font-bold uppercase tracking-wider text-[#2D4235]">
                                 Analisis Operasional
                             </span>
-                            <h3 class="text-lg sm:text-xl font-bold text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <h3 class="text-lg sm:text-xl font-bold text-[#26221E] font-serif">
                                 Tren Volume &amp; Distribusi Status Pesanan
                             </h3>
                             <p class="text-xs text-[#5A534A] mt-1" x-text="chartMode === 'monthly' ? 'Volume pesanan masuk dan realisasi omzet valid 6 bulan terakhir.' : 'Sebaran jumlah pesanan berdasarkan status pengerjaan saat ini.'">
@@ -291,7 +291,7 @@
                     <span class="text-[10px] font-bold uppercase tracking-wider text-[#8B231A]">
                         Log Transaksi Terkini
                     </span>
-                    <h3 class="text-lg sm:text-xl font-bold text-[#26221E] mt-0.5" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h3 class="text-lg sm:text-xl font-bold text-[#26221E] mt-0.5 font-serif">
                         Pesanan Masuk Terbaru
                     </h3>
                     <p class="text-xs text-[#5A534A] mt-1">
@@ -437,7 +437,7 @@
                         </svg>
                     </span>
                     <div>
-                        <h4 class="text-base font-bold text-[#26221E] group-hover:text-[#B84E26] transition-colors" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <h4 class="text-base font-bold text-[#26221E] group-hover:text-[#B84E26] transition-colors font-serif">
                             Katalog Harga Bahan &amp; Selepan
                         </h4>
                         <p class="text-xs text-[#5A534A] mt-0.5">
@@ -463,7 +463,7 @@
                         </svg>
                     </span>
                     <div>
-                        <h4 class="text-base font-bold text-[#26221E] group-hover:text-[#2D4235] transition-colors" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <h4 class="text-base font-bold text-[#26221E] group-hover:text-[#2D4235] transition-colors font-serif">
                             Manajemen Pesanan Pelanggan
                         </h4>
                         <p class="text-xs text-[#5A534A] mt-0.5">

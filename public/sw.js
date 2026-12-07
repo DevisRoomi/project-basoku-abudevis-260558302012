@@ -1,5 +1,5 @@
 // Service Worker Minimalis BASOKU — Static Asset Cache Only (Aman untuk Sesi Login)
-const CACHE_NAME = 'basoku-static-v6';
+const CACHE_NAME = 'basoku-static-v7';
 const ASSETS_TO_CACHE = [
   '/manifest.json',
   '/favicon.svg',

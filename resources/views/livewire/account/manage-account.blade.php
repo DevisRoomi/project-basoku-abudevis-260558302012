@@ -12,7 +12,7 @@
                             Keamanan &amp; Profil Akun
                         </span>
                     </div>
-                    <h1 class="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h1 class="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-tight font-serif">
                         Pengaturan Akun
                     </h1>
                     <p class="text-sm text-[#D8E0D3]/85 mt-3 leading-relaxed">
@@ -49,7 +49,7 @@
                 <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-[#C83B2B]">
                     Panel Admin &bull; Keamanan Akun
                 </span>
-                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#161210] mt-1" style="font-family: 'Playfair Display', Georgia, serif;">
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#161210] mt-1 font-serif">
                     Pengaturan Akun &amp; Ganti Kata Sandi
                 </h1>
                 <p class="text-xs text-[#5A534A] mt-1">
@@ -66,7 +66,7 @@
             <section class="bg-[#FAF7F2] rounded-3xl border border-[#26221E]/10 p-6 sm:p-8 shadow-xs space-y-5">
                 <div>
                     <span class="text-[10.5px] font-mono font-bold uppercase tracking-widest text-[#B84E26]">Identitas</span>
-                    <h2 class="text-xl font-bold text-[#26221E] mt-0.5" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h2 class="text-xl font-bold text-[#26221E] mt-0.5 font-serif">
                         Informasi Profil
                     </h2>
                     <p class="text-xs text-[#5A534A] mt-1">
@@ -167,7 +167,7 @@
             <section class="bg-[#FAF7F2] rounded-3xl border border-[#26221E]/10 p-6 sm:p-8 shadow-xs space-y-5">
                 <div>
                     <span class="text-[10.5px] font-mono font-bold uppercase tracking-widest text-[#B84E26]">Keamanan</span>
-                    <h2 class="text-xl font-bold text-[#26221E] mt-0.5" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h2 class="text-xl font-bold text-[#26221E] mt-0.5 font-serif">
                         Ubah Kata Sandi
                     </h2>
                     <p class="text-xs text-[#5A534A] mt-1">

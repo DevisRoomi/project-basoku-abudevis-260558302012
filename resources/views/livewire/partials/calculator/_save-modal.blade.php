@@ -32,7 +32,7 @@
                 <!-- Judul Modal -->
                 <div class="mb-5 pr-8">
                     <p class="text-[#B84E26] font-bold tracking-widest text-xs uppercase mb-1 font-mono">Buku Resep Pribadi</p>
-                    <h3 id="modal-save-title" class="text-[#26221E] text-2xl font-bold leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h3 id="modal-save-title" class="text-[#26221E] text-2xl font-bold leading-tight font-serif">
                         Simpan Racikan
                     </h3>
                     <p class="text-xs text-[#5A534A] mt-1">

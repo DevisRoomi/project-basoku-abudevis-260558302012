@@ -25,7 +25,7 @@
                         <span class="w-2 h-2 rounded-full bg-[#2D4235]"></span>
                         <span>RUANG KERJA RACIKAN • MODE FOKUS</span>
                     </div>
-                    <h1 class="text-3xl sm:text-4xl lg:text-5xl font-serif font-bold text-[#26221E] tracking-tight leading-[1.15]" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h1 class="text-3xl sm:text-4xl lg:text-5xl font-serif font-bold text-[#26221E] tracking-tight leading-[1.15]">
                         Kalkulator Takaran &amp; Anggaran Bakso.
                     </h1>
                     <p class="text-xs sm:text-sm text-[#5A534A] mt-2.5 max-w-2xl leading-relaxed font-normal">

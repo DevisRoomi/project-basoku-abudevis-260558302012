@@ -14,7 +14,7 @@
 
     <!-- Header -->
     <div class="mb-8">
-        <h1 class="text-3xl font-bold text-[#26221E] leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+        <h1 class="text-3xl font-bold text-[#26221E] leading-tight font-serif">
             Lupa Kata Sandi?
         </h1>
         <p class="text-xs text-[#5A534A] mt-2 leading-relaxed">

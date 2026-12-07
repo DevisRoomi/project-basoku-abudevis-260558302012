@@ -326,7 +326,7 @@ class CustomerOrderTest extends TestCase
         ]);
 
         $completedOnly = Livewire::actingAs($user)->test(MyOrders::class);
-        $this->assertStringNotContainsString('wire:poll.15s', $completedOnly->html());
+        $this->assertStringNotContainsString('wire:poll.visible.15s', $completedOnly->html());
 
         Order::create([
             'user_id' => $user->id,
@@ -341,6 +341,6 @@ class CustomerOrderTest extends TestCase
         ]);
 
         $withActive = Livewire::actingAs($user)->test(MyOrders::class);
-        $this->assertStringContainsString('wire:poll.15s', $withActive->html());
+        $this->assertStringContainsString('wire:poll.visible.15s', $withActive->html());
     }
 }

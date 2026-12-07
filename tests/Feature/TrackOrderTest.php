@@ -267,7 +267,7 @@ class TrackOrderTest extends TestCase
             ->assertSet('trackedOrderId', $memberOrder->id)
             ->assertDontSee('Batalkan Pesanan');
 
-        $this->assertStringContainsString('wire:poll.15s', $activeView->html());
+        $this->assertStringContainsString('wire:poll.visible.15s', $activeView->html());
 
         $activeView->call('cancelTrackedOrder')
             ->assertSee('terhubung dengan akun pelanggan BASOKU');
@@ -292,7 +292,7 @@ class TrackOrderTest extends TestCase
             ->call('searchOrder')
             ->assertSet('trackedOrderId', $completedOrder->id);
 
-        $this->assertStringNotContainsString('wire:poll.15s', $completedView->html());
+        $this->assertStringNotContainsString('wire:poll.visible.15s', $completedView->html());
     }
 
     public function test_guest_checkout_auto_tracks_and_claims_order_on_register_within_same_session_only(): void

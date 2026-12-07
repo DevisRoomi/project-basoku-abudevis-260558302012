@@ -6,7 +6,7 @@
                 <span class="text-xs font-bold uppercase tracking-wider text-[#C83B2B]">
                     Laboratorium & Formulasi Adonan
                 </span>
-                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#26221E] mt-0.5" style="font-family: 'Playfair Display', Georgia, serif;">
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#26221E] mt-0.5 font-serif">
                     Konfigurasi Formula Resep
                 </h1>
                 <p class="text-xs text-[#5A534A] mt-1">
@@ -70,7 +70,7 @@
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider text-[#8B231A] bg-[#8B231A]/10 border border-[#8B231A]/20 mb-2">
                     Kaidah Proporsi Bahan Kios Selepan
                 </span>
-                <h2 class="text-xl sm:text-2xl font-bold text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                <h2 class="text-xl sm:text-2xl font-bold text-[#26221E] font-serif">
                     Sistem Rasio Adonan Terpusat
                 </h2>
                 <p class="text-xs sm:text-sm text-[#5A534A] mt-2 leading-relaxed font-sans">
@@ -113,7 +113,7 @@
                                 <span class="inline-block px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border {{ $badgeTheme }}">
                                     Kode: {{ $formula->code }}
                                 </span>
-                                <h3 class="text-lg font-bold text-[#26221E] mt-2" style="font-family: 'Playfair Display', Georgia, serif;">
+                                <h3 class="text-lg font-bold text-[#26221E] mt-2 font-serif">
                                     {{ $formula->name }}
                                 </h3>
                             </div>
@@ -247,7 +247,7 @@
                         <span class="text-[10px] font-bold uppercase tracking-wider text-[#8B231A]">
                             Penyesuaian Parameter Racikan
                         </span>
-                        <h3 id="recipe-modal-title" class="text-xl font-bold text-[#26221E] mt-0.5" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <h3 id="recipe-modal-title" class="text-xl font-bold text-[#26221E] mt-0.5 font-serif">
                             Ubah Formula: {{ $name }}
                         </h3>
                     </div>

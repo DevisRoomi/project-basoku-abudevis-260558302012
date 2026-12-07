@@ -6,20 +6,18 @@
     <!-- Edge-to-Edge Cinematic Video Container (Layar Awal Penuh Kiri-Kanan) -->
     <div class="relative w-full min-h-[82vh] lg:min-h-[88vh] flex items-center justify-center overflow-hidden">
         
-        <!-- Video Latar Penuh (Full-bleed Cover) -->
+        <!-- Video Latar Penuh (Dimuat lazy khusus desktop >= 1024px & bukan mode hemat data/reduced-motion; mobile tampilkan poster WebP ringan) -->
         <video
             id="hero-video"
             class="absolute inset-0 w-full h-full object-cover object-center scale-[1.02] filter brightness-[0.88] contrast-[1.05]"
-            autoplay
             muted
             loop
             playsinline
-            preload="metadata"
+            preload="none"
+            data-desktop-src="{{ asset('videos/basoku-hero-opt.mp4') }}"
             poster="{{ asset('videos/basoku-hero-poster.webp') }}"
             aria-hidden="true"
-        >
-            <source src="{{ asset('videos/basoku-hero-opt.mp4') }}" type="video/mp4">
-        </video>
+        ></video>
 
         <!-- Dark Cinematic Editorial Scrim (Kontras Sempurna untuk Tipografi) -->
         <div class="absolute inset-0 bg-gradient-to-t from-[#1F1C18] via-[#1F1C18]/60 to-[#1F1C18]/45 pointer-events-none"></div>
@@ -39,7 +37,7 @@
             </div>
 
             <!-- Headline Serif Bersahaja & Presisi (Masked Vertical Reveal) -->
-            <h1 class="text-2xl sm:text-4xl lg:text-5xl font-serif font-normal text-white tracking-tight leading-tight space-y-1 sm:space-y-2" style="font-family: 'Playfair Display', Georgia, serif;">
+            <h1 class="text-2xl sm:text-4xl lg:text-5xl font-serif font-normal text-white tracking-tight leading-tight space-y-1 sm:space-y-2">
                 <span class="hero-mask-wrapper block">
                     <span class="hero-masked-line">
                         Kejujuran Takaran,

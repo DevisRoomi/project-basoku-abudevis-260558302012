@@ -24,7 +24,7 @@
                 </div>
 
                 <!-- Calm Oversized Serif Headline -->
-                <h1 class="text-3xl sm:text-5xl lg:text-6xl font-serif font-bold text-[#26221E] tracking-tight leading-[1.12] mb-6" style="font-family: 'Playfair Display', Georgia, serif;">
+                <h1 class="text-3xl sm:text-5xl lg:text-6xl font-serif font-bold text-[#26221E] tracking-tight leading-[1.12] mb-6">
                     Dari Fuzhou ke Los Selepan Pasar Nusantara.
                 </h1>
 
@@ -81,7 +81,7 @@
                     <div class="lg:col-span-9 space-y-5 bg-[#FAF7F2] p-8 sm:p-10 rounded-3xl border border-[#26221E]/10 shadow-xs relative">
                         <span class="absolute top-4 right-4 text-xs font-mono text-[#26221E]/20 select-none">+</span>
                         
-                        <h2 class="text-2xl sm:text-3xl font-serif font-bold text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <h2 class="text-2xl sm:text-3xl font-serif font-bold text-[#26221E]">
                             Kisah Bakti Meng Bo dan Tumbukan Daging Halus
                         </h2>
                         
@@ -142,7 +142,7 @@
                     <div class="lg:col-span-9 space-y-5 bg-[#FAF7F2] p-8 sm:p-10 rounded-3xl border border-[#26221E]/10 shadow-xs relative">
                         <span class="absolute top-4 right-4 text-xs font-mono text-[#26221E]/20 select-none">+</span>
 
-                        <h2 class="text-2xl sm:text-3xl font-serif font-bold text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <h2 class="text-2xl sm:text-3xl font-serif font-bold text-[#26221E]">
                             Meleburnya Daging Sapi Halal dan Los Selepan Pasar
                         </h2>
                         
@@ -230,7 +230,7 @@
                         <span class="absolute top-4 right-4 text-xs font-mono text-[#26221E]/20 select-none">+</span>
 
                         <div>
-                            <h2 class="text-2xl sm:text-3xl font-serif font-bold text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <h2 class="text-2xl sm:text-3xl font-serif font-bold text-[#26221E]">
                                 Anatomi Adonan: Mengapa Bakso Bisa Kenyal Alami?
                             </h2>
                             <p class="text-sm text-[#5A534A] mt-2 leading-relaxed">
@@ -335,7 +335,7 @@
                     <!-- Chapter Content Body (9 Kolom) -->
                     <div class="lg:col-span-9 space-y-6 bg-[#FAF7F2] p-8 sm:p-10 rounded-3xl border border-[#26221E]/10 shadow-xs">
                         <div>
-                            <h2 class="text-2xl sm:text-3xl font-serif font-bold text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <h2 class="text-2xl sm:text-3xl font-serif font-bold text-[#26221E]">
                                 Arsitektur Presisi: Bagaimana BASOKU Bekerja?
                             </h2>
                             <p class="text-sm text-[#5A534A] mt-2 leading-relaxed">
@@ -392,7 +392,7 @@
                     <span class="text-xs font-mono uppercase tracking-[0.2em] text-[#D8E0D3] block">
                         UJI LANGSUNG ILMU &amp; FORMULANYA
                     </span>
-                    <h2 class="text-2xl sm:text-4xl font-serif font-bold text-white tracking-tight leading-snug" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h2 class="text-2xl sm:text-4xl font-serif font-bold text-white tracking-tight leading-snug">
                         Rancang Racikan Bakso Anda Sekarang
                     </h2>
                     <p class="text-xs sm:text-sm text-[#D8E0D3]/85 leading-relaxed">

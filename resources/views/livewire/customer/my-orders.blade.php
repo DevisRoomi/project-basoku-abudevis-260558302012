@@ -1,4 +1,4 @@
-<div class="min-h-screen flex flex-col justify-between text-[#26221E] bg-motif-kawung" @if ($hasActiveOrders) wire:poll.15s @endif>
+<div class="min-h-screen flex flex-col justify-between text-[#26221E] bg-motif-kawung" @if ($hasActiveOrders) wire:poll.visible.15s @endif>
     <!-- Navbar Publik -->
     <x-navbar />
 
@@ -18,7 +18,7 @@
                         </span>
                     @endif
                 </div>
-                <h1 class="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                <h1 class="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-tight font-serif">
                     Pesanan & Antrean Saya
                 </h1>
                 <p class="text-sm text-[#D8E0D3]/85 mt-3 leading-relaxed font-normal">
@@ -202,7 +202,7 @@
                         <!-- Total Tagihan -->
                         <div class="space-y-1">
                             <span class="text-[10px] uppercase font-mono font-bold tracking-wider text-[#5A534A] block">Total Pembayaran</span>
-                            <div class="text-lg font-bold text-[#B84E26] tabular-nums" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <div class="text-lg font-bold text-[#B84E26] tabular-nums font-serif">
                                 Rp {{ number_format($order->total_price, 0, ',', '.') }}
                             </div>
                             <span class="text-[10px] text-[#5A534A] block">Bayar tunai di kios</span>
@@ -304,7 +304,7 @@
                     <div class="w-16 h-16 rounded-full bg-[#2D4235] text-[#F4EFE6] font-serif font-bold text-2xl mx-auto flex items-center justify-center mb-4">
                         B.
                     </div>
-                    <h2 class="text-2xl font-bold text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h2 class="text-2xl font-bold text-[#26221E] font-serif">
                         Belum Ada Riwayat Pesanan
                     </h2>
                     <p class="text-xs text-[#5A534A] mt-2 leading-relaxed">

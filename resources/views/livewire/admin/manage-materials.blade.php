@@ -6,7 +6,7 @@
                 <span class="text-xs font-bold uppercase tracking-wider text-[#C83B2B]">
                     Katalog & Penentuan Harga
                 </span>
-                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#161210] mt-0.5" style="font-family: 'Playfair Display', Georgia, serif;">
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#161210] mt-0.5 font-serif">
                     Kelola Harga Bahan
                 </h1>
                 <p class="text-xs text-[#161210]/60 mt-1">
@@ -270,7 +270,7 @@
                         <span class="text-[11px] font-bold uppercase tracking-wider text-[#C83B2B]">
                             {{ $isEditing ? 'Perbarui Data Bahan' : 'Bahan Baku Baru' }}
                         </span>
-                        <h2 id="material-modal-title" class="text-xl sm:text-2xl font-bold text-[#161210] mt-0.5" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <h2 id="material-modal-title" class="text-xl sm:text-2xl font-bold text-[#161210] mt-0.5 font-serif">
                             {{ $isEditing ? 'Edit Bahan: ' . $name : 'Tambah Bahan Baku' }}
                         </h2>
                     </div>

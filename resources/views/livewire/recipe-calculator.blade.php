@@ -11,11 +11,11 @@
                     </span>
                 </div>
                 @if ($embedded)
-                    <h2 class="text-2xl sm:text-3xl font-bold text-[#26221E] tracking-tight leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h2 class="text-2xl sm:text-3xl font-bold text-[#26221E] tracking-tight leading-tight font-serif">
                         Rancang Racikanmu
                     </h2>
                 @else
-                    <h1 class="text-2xl sm:text-3xl font-bold text-[#26221E] tracking-tight leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h1 class="text-2xl sm:text-3xl font-bold text-[#26221E] tracking-tight leading-tight font-serif">
                         Rancang Racikanmu
                     </h1>
                 @endif
@@ -44,22 +44,40 @@
             @include('livewire.partials.calculator._step-flour-taste')
             @include('livewire.partials.calculator._step-grinding-extras')
 
-            <!-- Mobile Sticky Bottom Summary Bar (Tampil hanya saat scroll form di HP/Tablet, bebas tabrakan AI FAB di 320px–1023px) -->
+            <!-- Mobile Sticky Bottom Summary Bar (Optimal di 320px–1023px, bebas tabrakan AI FAB, dengan tombol cepat Pesan & Struk) -->
+            @php
+                $mobileCannotOrder = empty($breakdown) || $totalMarketCost <= 0 || $budgetError || $availabilityError;
+            @endphp
             @if (!$showCheckoutModal && !$showSaveModal && !$budgetError)
-                <div class="lg:hidden sticky bottom-3 z-30 mr-20 sm:mr-48">
-                    <div class="rounded-2xl bg-[#2D4235]/95 backdrop-blur-md text-[#F4EFE6] px-3 sm:px-4 py-2.5 shadow-2xl border border-white/15 flex items-center justify-between gap-2 sm:gap-3">
-                        <div class="min-w-0">
-                            <span class="block text-[9px] sm:text-[9.5px] font-mono uppercase tracking-wider text-[#D8E0D3]/80 truncate">Uang Belanja Pasar</span>
-                            <span class="block text-xs sm:text-sm font-extrabold text-white tabular-nums truncate" style="font-family: 'Playfair Display', Georgia, serif;">
+                <div class="lg:hidden sticky bottom-3 z-30 mr-[68px] sm:mr-44">
+                    <div class="rounded-2xl bg-[#2D4235]/95 backdrop-blur-md text-[#F4EFE6] px-2.5 sm:px-4 py-2 shadow-2xl border border-white/15 flex items-center justify-between gap-1.5 sm:gap-3">
+                        <div class="min-w-0 flex-1">
+                            <span class="block text-[9px] sm:text-[9.5px] font-mono uppercase tracking-wider text-[#D8E0D3]/85 truncate">
+                                <span class="min-[380px]:hidden">Total Pasar</span>
+                                <span class="hidden min-[380px]:inline">Uang Belanja Pasar</span>
+                            </span>
+                            <span class="block text-xs sm:text-sm font-extrabold text-white tabular-nums truncate font-serif">
                                 {{ \Illuminate\Support\Number::currency($totalMarketCost, 'IDR', 'id', precision: 0) }}
                             </span>
                         </div>
-                        <a
-                            href="#panel-struk-racikan"
-                            class="px-3 sm:px-3.5 py-2 rounded-xl bg-[#B84E26] hover:bg-[#9E3F1C] text-white text-[11px] sm:text-xs font-bold whitespace-nowrap shadow-xs transition-colors shrink-0"
-                        >
-                            Lihat Struk &darr;
-                        </a>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <a
+                                href="#panel-struk-racikan"
+                                class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[10.5px] sm:text-xs font-semibold whitespace-nowrap transition-colors"
+                            >
+                                Struk &darr;
+                            </a>
+                            <button
+                                type="button"
+                                wire:click="openCheckout"
+                                wire:loading.attr="disabled"
+                                wire:target="openCheckout"
+                                @disabled($mobileCannotOrder)
+                                class="px-2.5 sm:px-3.5 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-[10.5px] sm:text-xs font-bold whitespace-nowrap shadow-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                            >
+                                Pesan WA
+                            </button>
+                        </div>
                     </div>
                 </div>
             @endif

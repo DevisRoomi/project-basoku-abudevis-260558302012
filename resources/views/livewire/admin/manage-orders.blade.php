@@ -6,7 +6,7 @@
                 <span class="text-xs font-bold uppercase tracking-wider text-[#C83B2B]">
                     Pelacakan & Layanan Pasar
                 </span>
-                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#161210] mt-0.5" style="font-family: 'Playfair Display', Georgia, serif;">
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-[#161210] mt-0.5 font-serif">
                     Manajemen Pesanan
                 </h1>
                 <p class="text-xs text-[#161210]/60 mt-1">
@@ -549,7 +549,7 @@
                                 </span>
                             @endif
                         </div>
-                        <h2 id="order-detail-title" class="text-xl sm:text-2xl font-bold text-[#161210] mt-1" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <h2 id="order-detail-title" class="text-xl sm:text-2xl font-bold text-[#161210] mt-1 font-serif">
                             Pesanan: {{ $selectedOrder->customer_name }}
                         </h2>
                         @if ($selectedOrder->customer_phone && $selectedWaUrl)
@@ -677,7 +677,7 @@
                         </div>
                         <div class="pt-2 border-t border-[#161210]/10 flex justify-between items-center text-sm">
                             <span class="font-extrabold text-[#161210]">Total Tagihan (Grand Total):</span>
-                            <span class="font-extrabold text-[#C83B2B] text-base" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <span class="font-extrabold text-[#C83B2B] text-base font-serif">
                                 {{ \Illuminate\Support\Number::currency($selectedOrder->total_price, 'IDR', 'id', precision: 0) }}
                             </span>
                         </div>

@@ -5,7 +5,7 @@
             <span class="text-xs font-bold uppercase tracking-wider text-[#C83B2B]">
                 Operasional Los Pasar
             </span>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#161210] mt-0.5" style="font-family: 'Playfair Display', Georgia, serif;">
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-[#161210] mt-0.5 font-serif">
                 Pengaturan Profil &amp; Tarif Kios
             </h1>
             <p class="text-xs text-[#161210]/60 mt-1">
@@ -124,7 +124,7 @@
             <aside class="lg:col-span-5 bg-[#2D4235] text-[#F4EFE6] rounded-3xl p-6 sm:p-7 shadow-md space-y-5">
                 <div>
                     <span class="text-[10.5px] font-mono uppercase tracking-widest text-[#D8E0D3]">Pratinjau Langsung</span>
-                    <h2 class="text-xl font-bold text-white mt-1" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h2 class="text-xl font-bold text-white mt-1 font-serif">
                         Tampilan di Sisi Pelanggan
                     </h2>
                 </div>

@@ -31,12 +31,12 @@ class SecurityHeaders
     }
 
     /**
-     * Susun kebijakan Content-Security-Policy ketat yang kompatibel dengan Livewire 4, Alpine.js, Bunny Fonts, dan peta Google Maps.
+     * Susun kebijakan Content-Security-Policy ketat yang kompatibel dengan Livewire 4, Alpine.js, font self-hosted, dan peta Google Maps.
      */
     protected function buildContentSecurityPolicy(): string
     {
         $scriptSources = ["'self'", "'unsafe-inline'", "'unsafe-eval'"];
-        $styleSources = ["'self'", "'unsafe-inline'", 'https://fonts.bunny.net'];
+        $styleSources = ["'self'", "'unsafe-inline'"];
         $connectSources = ["'self'"];
 
         // Izinkan dev server Vite lokal hanya saat file public/hot aktif selama pengembangan
@@ -56,7 +56,7 @@ class SecurityHeaders
             "form-action 'self'",
             'script-src '.implode(' ', $scriptSources),
             'style-src '.implode(' ', $styleSources),
-            "font-src 'self' https://fonts.bunny.net data:",
+            "font-src 'self' data:",
             "img-src 'self' data: blob:",
             "media-src 'self' data: blob:",
             "frame-src 'self' https://www.google.com https://maps.google.com",

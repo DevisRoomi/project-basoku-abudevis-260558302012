@@ -59,7 +59,7 @@
                         <span class="text-xs uppercase font-mono tracking-[0.25em] text-[#E5A93C] font-semibold block">
                             TRANSPARANSI BELANJA KELUARGA
                         </span>
-                        <h2 class="text-2xl sm:text-4xl font-serif font-normal leading-tight text-white tracking-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <h2 class="text-2xl sm:text-4xl font-serif font-normal leading-tight text-white tracking-tight">
                             &ldquo;Meracik bakso enak kadang terasa rumit, tapi belanja bahan &amp; menghitung anggarannya harusnya semudah ini.&rdquo;
                         </h2>
                         <p class="text-xs sm:text-sm text-[#F4EFE6]/85 max-w-lg mx-auto font-normal">
@@ -80,7 +80,7 @@
                                 </span>
                                 <span class="text-5xl font-serif italic text-[#D96B43]/30 select-none">01</span>
                             </div>
-                            <h3 class="text-xl font-bold text-[#26221E] leading-snug mb-3" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <h3 class="text-xl font-bold text-[#26221E] leading-snug mb-3 font-serif">
                                 Pilih Mode &amp; Bahan
                             </h3>
                             <div class="w-10 h-[1px] bg-[#26221E]/20 mb-4"></div>
@@ -104,7 +104,7 @@
                                 </span>
                                 <span class="text-5xl font-serif italic text-[#D96B43]/30 select-none">02</span>
                             </div>
-                            <h3 class="text-xl font-bold text-[#26221E] leading-snug mb-3" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <h3 class="text-xl font-bold text-[#26221E] leading-snug mb-3 font-serif">
                                 Hitung Berat / Anggaran
                             </h3>
                             <div class="w-10 h-[1px] bg-[#26221E]/20 mb-4"></div>
@@ -128,7 +128,7 @@
                                 </span>
                                 <span class="text-5xl font-serif italic text-[#D96B43]/30 select-none">03</span>
                             </div>
-                            <h3 class="text-xl font-bold text-[#26221E] leading-snug mb-3" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <h3 class="text-xl font-bold text-[#26221E] leading-snug mb-3 font-serif">
                                 Simpan atau Pesan WA
                             </h3>
                             <div class="w-10 h-[1px] bg-[#26221E]/20 mb-4"></div>
@@ -164,7 +164,7 @@
                             <span class="inline-block text-[10px] font-mono font-bold uppercase tracking-widest text-[#B84E26]">
                                 Arsip Kuliner &bull; Sains Miosin &bull; Logika BASOKU
                             </span>
-                            <h2 class="text-xl sm:text-2xl font-serif font-bold text-[#26221E] leading-snug" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <h2 class="text-xl sm:text-2xl font-serif font-bold text-[#26221E] leading-snug">
                                 Jejak &amp; Dokumentasi Bakso Nusantara
                             </h2>
                             <p class="text-xs sm:text-sm text-[#5A534A] leading-relaxed max-w-xl">

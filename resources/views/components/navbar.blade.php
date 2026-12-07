@@ -131,7 +131,7 @@
                         B.
                     </div>
                     <div class="whitespace-nowrap">
-                        <span class="text-[#26221E] text-lg xl:text-2xl font-bold tracking-tight block leading-none" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <span class="text-[#26221E] text-lg xl:text-2xl font-bold tracking-tight block leading-none font-serif">
                             BASOKU<span class="text-[#B84E26]">.</span>
                         </span>
                         <span class="hidden 2xl:block text-[9px] uppercase font-mono tracking-wider text-[#5A534A] mt-1">
@@ -215,7 +215,7 @@
                         <span>Pesanan</span>
                         <span class="w-1.5 h-1.5 rounded-full bg-[#B84E26] animate-pulse shrink-0"></span>
                     </a>
-                @elseif (! auth()->check())
+                @else
                     <a
                         href="{{ route('orders.track') }}"
                         @click="activeNav = 'lacak-pesanan'"
@@ -348,7 +348,7 @@
                 Cara Kerja
             </a>
             <a
-                href="{{ url('/') }}#lokasi-kios"
+                href="{{ request()->is('/') ? '#lokasi-kios' : url('/#lokasi-kios') }}"
                 @click="mobileOpen = false; activeNav = '#lokasi-kios'; isClicking = true; setTimeout(() => isClicking = false, 800)"
                 class="flex items-center min-h-[44px] py-2.5 px-3.5 rounded-xl text-sm font-medium transition-colors"
                 :class="activeNav === '#lokasi-kios' ? 'bg-[#2D4235] text-[#F4EFE6] shadow-sm' : 'text-[#5A534A] hover:text-[#26221E] hover:bg-[#26221E]/5'"
@@ -382,7 +382,7 @@
                     <span>Pesanan Saya</span>
                     <span class="w-2 h-2 rounded-full bg-[#D96B43]"></span>
                 </a>
-            @elseif (! auth()->check())
+            @else
                 <a
                     href="{{ route('orders.track') }}"
                     @click="mobileOpen = false; activeNav = 'lacak-pesanan'"

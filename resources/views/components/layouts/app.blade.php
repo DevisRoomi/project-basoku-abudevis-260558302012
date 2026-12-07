@@ -34,11 +34,8 @@
         <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/apple-touch-icon.png') }}">
         <link rel="manifest" href="{{ asset('manifest.json') }}">
 
-        <!-- Fonts -->
+        <!-- Fonts (100% Self-Hosted via Vite @fonts: Instrument Sans + Playfair Display) -->
         @fonts
-        <!-- Editorial Serif Font (Playfair Display via Bunny Fonts CDN) -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=playfair-display:400,500,600,700,800,900,400i,600i,700i&display=swap" rel="stylesheet" />
 
         <!-- Styles / Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])

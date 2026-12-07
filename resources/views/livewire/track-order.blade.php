@@ -1,4 +1,4 @@
-<div class="min-h-screen flex flex-col justify-between text-[#26221E] bg-motif-kawung" @if ($shouldPoll) wire:poll.15s @endif>
+<div class="min-h-screen flex flex-col justify-between text-[#26221E] bg-motif-kawung" @if ($shouldPoll) wire:poll.visible.15s @endif>
     <x-navbar />
 
     <!-- Editorial Deep Sage Header -->
@@ -10,7 +10,7 @@
                     Pelacakan Mandiri Tanpa Login
                 </span>
             </div>
-            <h1 class="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+            <h1 class="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-tight font-serif">
                 Lacak Status Pesanan
             </h1>
             <p class="text-sm text-[#D8E0D3]/85 mt-3 leading-relaxed max-w-2xl">
@@ -107,7 +107,7 @@
                                 </span>
                             @endif
                         </div>
-                        <h2 class="text-2xl font-bold text-white mt-2" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <h2 class="text-2xl font-bold text-white mt-2 font-serif">
                             Pesanan atas nama {{ $order->customer_name }}
                         </h2>
                         <p class="text-xs text-[#D8E0D3]/80 mt-1">
@@ -180,7 +180,7 @@
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-[#26221E]/10">
                         <div>
                             <span class="text-[10px] uppercase font-mono text-[#5A534A] block">Total Estimasi Pembayaran di Kios</span>
-                            <span class="text-2xl font-bold text-[#26221E] tabular-nums" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <span class="text-2xl font-bold text-[#26221E] tabular-nums font-serif">
                                 Rp {{ number_format($order->total_price, 0, ',', '.') }}
                             </span>
                         </div>

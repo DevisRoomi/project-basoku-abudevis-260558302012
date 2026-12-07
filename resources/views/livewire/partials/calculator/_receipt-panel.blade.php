@@ -12,7 +12,7 @@
                             <span class="text-[9.5px] font-mono tracking-widest text-[#D8E0D3] uppercase block">
                                 RINGKASAN TAKARAN
                             </span>
-                            <h2 class="text-lg sm:text-xl font-bold text-white tracking-tight leading-snug" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <h2 class="text-lg sm:text-xl font-bold text-white tracking-tight leading-snug font-serif">
                                 Rincian Belanja Resep
                             </h2>
                         </div>
@@ -214,7 +214,7 @@
                                     <span class="text-[9.5px] font-semibold uppercase tracking-wide text-[#D8E0D3] leading-tight">Biaya Bahan Terpakai</span>
                                     <span class="text-[8.5px] font-mono px-1.5 py-0.5 rounded bg-white/15 text-white shrink-0">Proporsional</span>
                                 </div>
-                                <p class="text-lg sm:text-xl font-bold text-[#F4EFE6] tabular-nums leading-tight mt-1" style="font-family: 'Playfair Display', Georgia, serif;">
+                                <p class="text-lg sm:text-xl font-bold text-[#F4EFE6] tabular-nums leading-tight mt-1 font-serif">
                                     {{ \Illuminate\Support\Number::currency($totalProportionalCost, 'IDR', 'id', precision: 0) }}
                                 </p>
                                 <p class="text-[10px] text-[#D8E0D3]/85 mt-0.5 leading-tight">Nilai murni masuk adonan</p>
@@ -226,7 +226,7 @@
                                     <span class="text-[9.5px] font-bold uppercase tracking-wide text-[#FCD7C8] leading-tight">Uang Belanja Pasar</span>
                                     <span class="text-[8.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#B84E26] text-white shrink-0">Kemasan Utuh</span>
                                 </div>
-                                <p class="text-xl sm:text-2xl font-extrabold text-white tabular-nums tracking-tight leading-tight mt-1" style="font-family: 'Playfair Display', Georgia, serif;">
+                                <p class="text-xl sm:text-2xl font-extrabold text-white tabular-nums tracking-tight leading-tight mt-1 font-serif">
                                     {{ \Illuminate\Support\Number::currency($totalMarketCost, 'IDR', 'id', precision: 0) }}
                                 </p>
                                 <p class="text-[10px] text-white/90 mt-0.5 leading-tight">Tunai kemasan utuh di pasar</p>

@@ -153,7 +153,7 @@
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
-                        <h3 class="text-base font-bold text-white tracking-tight leading-none" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <h3 class="text-base font-bold text-white tracking-tight leading-none font-serif">
                             Tanya BASOKU
                         </h3>
                         <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">

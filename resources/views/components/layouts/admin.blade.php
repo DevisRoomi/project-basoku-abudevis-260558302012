@@ -7,10 +7,8 @@
 
         <title>{{ $title ?? 'Dasbor Admin — BASOKU' }}</title>
 
-        <!-- Fonts -->
+        <!-- Fonts (100% Self-Hosted via Vite @fonts: Instrument Sans + Playfair Display) -->
         @fonts
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=playfair-display:400,600,700,800,900&display=swap" rel="stylesheet" />
 
         <!-- Styles / Scripts (Chart.js dibundel lokal khusus panel admin via Vite) -->
         @vite(['resources/css/app.css', 'resources/js/app.js', 'resources/js/admin-charts.js'])
@@ -78,7 +76,7 @@
                     </button>
 
                     <a href="{{ route('admin.dashboard') }}" wire:navigate class="flex items-center gap-2">
-                        <span class="text-xl font-extrabold tracking-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                        <span class="text-xl font-extrabold tracking-tight font-serif">
                             BASOKU<span class="text-[#C83B2B]">.</span>
                         </span>
                         <span class="text-[9px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded bg-[#C83B2B]/25 text-[#FCA5A5] border border-[#FCA5A5]/30">

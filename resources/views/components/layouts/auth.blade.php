@@ -8,10 +8,8 @@
         <title>{{ $title ?? 'Autentikasi — BASOKU' }}</title>
         <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
-        <!-- Fonts -->
+        <!-- Fonts (100% Self-Hosted via Vite @fonts: Instrument Sans + Playfair Display) -->
         @fonts
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=playfair-display:400,600,700,800,900&display=swap" rel="stylesheet" />
 
         <!-- Styles / Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -44,7 +42,7 @@
                             B.
                         </div>
                         <div>
-                            <span class="text-white text-2xl font-bold tracking-tight block leading-none" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <span class="text-white text-2xl font-bold tracking-tight block leading-none font-serif">
                                 BASOKU<span class="text-[#D96B43]">.</span>
                             </span>
                             <span class="text-[10px] uppercase font-mono tracking-widest text-[#D8E0D3] block mt-1">
@@ -57,7 +55,7 @@
                 <!-- Center Quote & Store Philosophy -->
                 <div class="relative z-10 max-w-md my-auto py-12">
                     <span class="w-10 h-[2px] bg-[#D96B43] block mb-6"></span>
-                    <blockquote class="text-2xl lg:text-3xl font-normal leading-relaxed text-[#F4EFE6]" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <blockquote class="text-2xl lg:text-3xl font-normal leading-relaxed text-[#F4EFE6] font-serif">
                         &ldquo;Meracik bakso yang jujur dimulai dari takaran yang terukur dan bahan pasar pilihan.&rdquo;
                     </blockquote>
                     <p class="text-xs uppercase font-mono tracking-widest text-[#D8E0D3] mt-6">

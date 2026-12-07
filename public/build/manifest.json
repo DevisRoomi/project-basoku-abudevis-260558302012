@@ -1,7 +1,7 @@
 {
-  "_fonts-iZg3g7Zp.css": {
-    "file": "assets/fonts-iZg3g7Zp.css",
-    "src": "_fonts-iZg3g7Zp.css"
+  "_fonts-Dx_14wYe.css": {
+    "file": "assets/fonts-Dx_14wYe.css",
+    "src": "_fonts-Dx_14wYe.css"
   },
   "_instrument-sans-400-normal-D1W7dsQl.woff": {
     "file": "assets/instrument-sans-400-normal-D1W7dsQl.woff",
@@ -35,8 +35,104 @@
     "file": "assets/instrument-sans-700-normal-DfAjL1vF.woff",
     "src": "_instrument-sans-700-normal-DfAjL1vF.woff"
   },
+  "_playfair-display-400-italic-LeeEXsx5.woff2": {
+    "file": "assets/playfair-display-400-italic-LeeEXsx5.woff2",
+    "src": "_playfair-display-400-italic-LeeEXsx5.woff2"
+  },
+  "_playfair-display-400-italic-hIeePEuE.woff": {
+    "file": "assets/playfair-display-400-italic-hIeePEuE.woff",
+    "src": "_playfair-display-400-italic-hIeePEuE.woff"
+  },
+  "_playfair-display-400-normal-CFtfchNt.woff2": {
+    "file": "assets/playfair-display-400-normal-CFtfchNt.woff2",
+    "src": "_playfair-display-400-normal-CFtfchNt.woff2"
+  },
+  "_playfair-display-400-normal-DHYHbkg3.woff": {
+    "file": "assets/playfair-display-400-normal-DHYHbkg3.woff",
+    "src": "_playfair-display-400-normal-DHYHbkg3.woff"
+  },
+  "_playfair-display-500-italic-BFrGFGAj.woff2": {
+    "file": "assets/playfair-display-500-italic-BFrGFGAj.woff2",
+    "src": "_playfair-display-500-italic-BFrGFGAj.woff2"
+  },
+  "_playfair-display-500-italic-CRSb1Pyp.woff": {
+    "file": "assets/playfair-display-500-italic-CRSb1Pyp.woff",
+    "src": "_playfair-display-500-italic-CRSb1Pyp.woff"
+  },
+  "_playfair-display-500-normal-BScSeVwi.woff": {
+    "file": "assets/playfair-display-500-normal-BScSeVwi.woff",
+    "src": "_playfair-display-500-normal-BScSeVwi.woff"
+  },
+  "_playfair-display-500-normal-DIxvyhka.woff2": {
+    "file": "assets/playfair-display-500-normal-DIxvyhka.woff2",
+    "src": "_playfair-display-500-normal-DIxvyhka.woff2"
+  },
+  "_playfair-display-600-italic-BFV_U8S6.woff": {
+    "file": "assets/playfair-display-600-italic-BFV_U8S6.woff",
+    "src": "_playfair-display-600-italic-BFV_U8S6.woff"
+  },
+  "_playfair-display-600-italic-Bvp5b4iR.woff2": {
+    "file": "assets/playfair-display-600-italic-Bvp5b4iR.woff2",
+    "src": "_playfair-display-600-italic-Bvp5b4iR.woff2"
+  },
+  "_playfair-display-600-normal-CZLGqjJe.woff2": {
+    "file": "assets/playfair-display-600-normal-CZLGqjJe.woff2",
+    "src": "_playfair-display-600-normal-CZLGqjJe.woff2"
+  },
+  "_playfair-display-600-normal-CxxueQ0Z.woff": {
+    "file": "assets/playfair-display-600-normal-CxxueQ0Z.woff",
+    "src": "_playfair-display-600-normal-CxxueQ0Z.woff"
+  },
+  "_playfair-display-700-italic-CB566L-e.woff2": {
+    "file": "assets/playfair-display-700-italic-CB566L-e.woff2",
+    "src": "_playfair-display-700-italic-CB566L-e.woff2"
+  },
+  "_playfair-display-700-italic-DgrU7w_p.woff": {
+    "file": "assets/playfair-display-700-italic-DgrU7w_p.woff",
+    "src": "_playfair-display-700-italic-DgrU7w_p.woff"
+  },
+  "_playfair-display-700-normal-Bc_1Q1cG.woff": {
+    "file": "assets/playfair-display-700-normal-Bc_1Q1cG.woff",
+    "src": "_playfair-display-700-normal-Bc_1Q1cG.woff"
+  },
+  "_playfair-display-700-normal-CuDiGg7c.woff2": {
+    "file": "assets/playfair-display-700-normal-CuDiGg7c.woff2",
+    "src": "_playfair-display-700-normal-CuDiGg7c.woff2"
+  },
+  "_playfair-display-800-italic-DZrJsAKa.woff": {
+    "file": "assets/playfair-display-800-italic-DZrJsAKa.woff",
+    "src": "_playfair-display-800-italic-DZrJsAKa.woff"
+  },
+  "_playfair-display-800-italic-PVABM-JB.woff2": {
+    "file": "assets/playfair-display-800-italic-PVABM-JB.woff2",
+    "src": "_playfair-display-800-italic-PVABM-JB.woff2"
+  },
+  "_playfair-display-800-normal-D0Xz4t1K.woff": {
+    "file": "assets/playfair-display-800-normal-D0Xz4t1K.woff",
+    "src": "_playfair-display-800-normal-D0Xz4t1K.woff"
+  },
+  "_playfair-display-800-normal-lwhkvH_6.woff2": {
+    "file": "assets/playfair-display-800-normal-lwhkvH_6.woff2",
+    "src": "_playfair-display-800-normal-lwhkvH_6.woff2"
+  },
+  "_playfair-display-900-italic-Coa6X-ET.woff": {
+    "file": "assets/playfair-display-900-italic-Coa6X-ET.woff",
+    "src": "_playfair-display-900-italic-Coa6X-ET.woff"
+  },
+  "_playfair-display-900-italic-DZvaZDOm.woff2": {
+    "file": "assets/playfair-display-900-italic-DZvaZDOm.woff2",
+    "src": "_playfair-display-900-italic-DZvaZDOm.woff2"
+  },
+  "_playfair-display-900-normal-DypQvTWf.woff": {
+    "file": "assets/playfair-display-900-normal-DypQvTWf.woff",
+    "src": "_playfair-display-900-normal-DypQvTWf.woff"
+  },
+  "_playfair-display-900-normal-oSb7_CWx.woff2": {
+    "file": "assets/playfair-display-900-normal-oSb7_CWx.woff2",
+    "src": "_playfair-display-900-normal-oSb7_CWx.woff2"
+  },
   "resources/css/app.css": {
-    "file": "assets/app-BRN65TH5.css",
+    "file": "assets/app-BkvODFbu.css",
     "name": "app",
     "names": [
       "app.css"

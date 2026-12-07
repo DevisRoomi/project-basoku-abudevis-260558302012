@@ -12,7 +12,7 @@
                 </span>
             </div>
 
-            <h2 class="text-4xl lg:text-5xl font-bold leading-tight text-[#26221E] tracking-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+            <h2 class="text-4xl lg:text-5xl font-bold leading-tight text-[#26221E] tracking-tight font-serif">
                 Daftar Harga Transparan
             </h2>
 
@@ -132,7 +132,7 @@
                                 {{ $categoryMeta['monogram'] }}
                             </div>
                             <div>
-                                <h3 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                                <h3 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#26221E] font-serif">
                                     Kategori: {{ $categoryMeta['title'] }}
                                 </h3>
                                 <p class="text-xs text-[#5A534A] mt-0.5">{{ $categoryMeta['desc'] }}</p>
@@ -271,7 +271,7 @@
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FAF7F2] text-[#2D4235] text-[11px] font-mono font-bold uppercase tracking-wider">
                         Layanan Los Pasar
                     </div>
-                    <h3 class="text-2xl sm:text-4xl font-bold text-[#1F3025] tracking-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h3 class="text-2xl sm:text-4xl font-bold text-[#1F3025] tracking-tight font-serif">
                         Jasa Selepan (Penggilingan)
                     </h3>
                     <p class="text-sm sm:text-base text-[#2D4235]/90 max-w-xl leading-relaxed">

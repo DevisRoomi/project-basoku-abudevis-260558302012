@@ -30,8 +30,47 @@
                 </button>
 
                 @if ($confirmedOrderCode)
-                    <!-- LAYAR KONFIRMASI SUKSES PASCA-CHECKOUT -->
-                    <div class="space-y-5" x-data="{ copied: false, copyCode(code) { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(code).then(() => { this.copied = true; setTimeout(() => this.copied = false, 2200); }); } } }">
+                    <!-- LAYAR KONFIRMASI SUKSES PASCA-CHECKOUT (Clipboard aman HTTPS + fallback non-HTTPS) -->
+                    <div
+                        class="space-y-5"
+                        x-data="{
+                            copied: false,
+                            copyFailed: false,
+                            copyCode(code) {
+                                const markCopied = () => {
+                                    this.copyFailed = false;
+                                    this.copied = true;
+                                    setTimeout(() => this.copied = false, 2200);
+                                };
+                                const fallbackCopy = () => {
+                                    try {
+                                        const ta = document.createElement('textarea');
+                                        ta.value = code;
+                                        ta.setAttribute('readonly', '');
+                                        ta.style.position = 'fixed';
+                                        ta.style.opacity = '0';
+                                        document.body.appendChild(ta);
+                                        ta.select();
+                                        ta.setSelectionRange(0, code.length);
+                                        const ok = document.execCommand('copy');
+                                        document.body.removeChild(ta);
+                                        if (ok) {
+                                            markCopied();
+                                        } else {
+                                            this.copyFailed = true;
+                                        }
+                                    } catch (e) {
+                                        this.copyFailed = true;
+                                    }
+                                };
+                                if (navigator.clipboard && window.isSecureContext && navigator.clipboard.writeText) {
+                                    navigator.clipboard.writeText(code).then(markCopied).catch(fallbackCopy);
+                                } else {
+                                    fallbackCopy();
+                                }
+                            }
+                        }"
+                    >
                         <div class="pr-8 space-y-2">
                             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[11px] font-mono font-bold uppercase tracking-wider">
                                 <svg class="w-3.5 h-3.5 text-emerald-700" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
@@ -39,7 +78,7 @@
                                 </svg>
                                 Pesanan Berhasil Dicatat
                             </span>
-                            <h3 id="modal-checkout-title" class="text-[#26221E] text-2xl font-bold leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                            <h3 id="modal-checkout-title" class="text-[#26221E] text-2xl font-bold leading-tight font-serif">
                                 Simpan Kode &amp; Kirim ke WhatsApp
                             </h3>
                             <p class="text-xs text-[#5A534A] leading-relaxed">
@@ -58,8 +97,9 @@
                                 x-on:click="copyCode(@js($confirmedOrderCode))"
                                 class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer shrink-0"
                             >
-                                <span x-show="!copied">Salin Kode</span>
+                                <span x-show="!copied && !copyFailed">Salin Kode</span>
                                 <span x-show="copied" x-cloak class="text-emerald-200">Tersalin ✓</span>
+                                <span x-show="copyFailed" x-cloak class="text-amber-200">Pilih &amp; Salin Manual</span>
                             </button>
                         </div>
 
@@ -122,7 +162,7 @@
                 <!-- Judul Modal -->
                 <div class="mb-5 pr-8">
                     <p class="text-[#B84E26] font-bold tracking-widest text-xs uppercase mb-1 font-mono">Konfirmasi Pesanan</p>
-                    <h3 id="modal-checkout-title" class="text-[#26221E] text-2xl font-bold leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h3 id="modal-checkout-title" class="text-[#26221E] text-2xl font-bold leading-tight font-serif">
                         Data Pengambilan
                     </h3>
                     <p class="text-xs text-[#5A534A] mt-1">

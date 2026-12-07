@@ -13,6 +13,15 @@ export default defineConfig({
                     weights: [400, 500, 600, 700, 800, 900],
                     optimizedFallbacks: false,
                 }),
+                bunny('Playfair Display', {
+                    weights: [400, 500, 600, 700, 800, 900],
+                    styles: ['normal', 'italic'],
+                    preload: [
+                        { weight: 700, style: 'normal' },
+                        { weight: 400, style: 'italic' },
+                    ],
+                    optimizedFallbacks: false,
+                }),
             ],
         }),
         tailwindcss(),

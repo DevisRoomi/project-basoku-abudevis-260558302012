@@ -16,7 +16,7 @@
                     TITIK KOORDINAT KIOS &bull; 7°59'31.5"S 113°14'58.9"E
                 </div>
 
-                <h2 class="text-2xl sm:text-4xl font-serif font-bold text-[#26221E] tracking-tight leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                <h2 class="text-2xl sm:text-4xl font-serif font-bold text-[#26221E] tracking-tight leading-tight">
                     Kami Tunggu di Los Selepan Pasar.
                 </h2>
 
@@ -86,7 +86,7 @@
             
             <!-- Brand & Info (2 Kolom) -->
             <div class="lg:col-span-2 space-y-3">
-                <a href="{{ url('/') }}" class="inline-flex items-center gap-2.5 text-2xl font-bold tracking-tight text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                <a href="{{ url('/') }}" class="inline-flex items-center gap-2.5 text-2xl font-bold tracking-tight text-[#26221E] font-serif">
                     <span>BASOKU</span><span class="text-[#D96B43]">.</span>
                 </a>
                 <p class="text-[#5A534A] text-xs leading-relaxed max-w-sm">

@@ -22,9 +22,7 @@
                 <!-- Compact Heritage Stamp saat Mini-Rail -->
                 <span
                     x-show="sidebarCollapsed"
-                    class="hidden md:flex w-10 h-10 rounded-xl bg-gradient-to-br from-[#C83B2B] to-[#8B231A] text-[#FAF6F0] font-bold text-lg items-center justify-center shadow-md shadow-[#C83B2B]/30 border border-white/15 shrink-0"
-                    style="font-family: 'Playfair Display', Georgia, serif; display: none;"
-                >
+                    class="hidden md:flex w-10 h-10 rounded-xl bg-gradient-to-br from-[#C83B2B] to-[#8B231A] text-[#FAF6F0] font-bold text-lg items-center justify-center shadow-md shadow-[#C83B2B]/30 border border-white/15 shrink-0 font-serif" style="display: none;">
                     B<span class="text-[#FAF6F0]/70">.</span>
                 </span>
 
@@ -33,7 +31,7 @@
                     class="flex items-center gap-1.5 min-w-0"
                     :class="sidebarCollapsed ? 'md:hidden' : 'flex'"
                 >
-                    <span class="text-[21px] leading-none font-extrabold tracking-tight whitespace-nowrap" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <span class="text-[21px] leading-none font-extrabold tracking-tight whitespace-nowrap font-serif">
                         BASOKU<span class="text-[#C83B2B]">.</span>
                     </span>
                     <span class="text-[9px] uppercase font-bold tracking-widest px-1.5 py-0.5 rounded bg-[#C83B2B]/25 text-[#FCA5A5] border border-[#FCA5A5]/30 shrink-0">

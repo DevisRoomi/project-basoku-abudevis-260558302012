@@ -12,7 +12,7 @@
                         Laboratorium Resep Pribadi
                     </span>
                 </div>
-                <h1 class="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-tight" style="font-family: 'Playfair Display', Georgia, serif;">
+                <h1 class="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-tight font-serif">
                     Racikan Saya
                 </h1>
                 <p class="text-sm text-[#D8E0D3]/85 mt-3 leading-relaxed font-normal">
@@ -79,7 +79,7 @@
                     <div class="w-16 h-16 rounded-full bg-[#2D4235] text-[#F4EFE6] font-serif font-bold text-2xl mx-auto flex items-center justify-center mb-4">
                         B.
                     </div>
-                    <h2 class="text-2xl font-bold text-[#26221E]" style="font-family: 'Playfair Display', Georgia, serif;">
+                    <h2 class="text-2xl font-bold text-[#26221E] font-serif">
                         Belum Ada Racikan Tersimpan
                     </h2>
                     <p class="text-xs text-[#5A534A] mt-2 leading-relaxed">
@@ -107,7 +107,7 @@
                                 <!-- Header Kartu Resep -->
                                 <div class="flex items-start justify-between gap-2 pb-3 border-b border-[#26221E]/10">
                                     <div class="overflow-hidden">
-                                        <h3 class="text-lg font-bold text-[#26221E] truncate" style="font-family: 'Playfair Display', Georgia, serif;">
+                                        <h3 class="text-lg font-bold text-[#26221E] truncate font-serif">
                                             {{ $recipe->name }}
                                         </h3>
                                         <span class="text-[10px] text-[#5A534A] block font-mono mt-0.5">
@@ -179,7 +179,7 @@
                             <div class="mt-6 pt-4 border-t border-[#26221E]/10 flex items-end justify-between gap-2">
                                 <div>
                                     <span class="text-[9px] font-mono uppercase text-[#5A534A] block">ESTIMASI BAHAN</span>
-                                    <span class="text-base font-bold text-[#B84E26] tabular-nums" style="font-family: 'Playfair Display', Georgia, serif;">
+                                    <span class="text-base font-bold text-[#B84E26] tabular-nums font-serif">
                                         {{ \Illuminate\Support\Number::currency($recipe->estimated_total, 'IDR', 'id', precision: 0) }}
                                     </span>
                                 </div>
