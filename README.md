@@ -194,25 +194,26 @@ php artisan test
 │   │   ├── Account/            # ManageAccount (ubah profil/email/sandi + revokasi sesi)
 │   │   ├── Admin/              # Dashboard, ManageMaterials, ManageRecipes, ManageOrders, ManageKioskSettings
 │   │   ├── Auth/               # Login, Register, ForgotPassword, ResetPassword
+│   │   ├── Concerns/           # AuthorizesAdmin trait
 │   │   ├── Customer/           # MyRecipeLab & MyOrders
 │   │   ├── AiConsultant.php    # Widget Konsultan AI "Tanya BASOKU"
 │   │   ├── MaterialCatalog.php # Papan Daftar Harga Transparan
 │   │   ├── RecipeCalculator.php# Kalkulator Racikan, Mode Anggaran & Checkout 1 Pintu
 │   │   └── TrackOrder.php      # Pelacakan pesanan publik (#BSK-XXXXXX)
 │   ├── Models/                 # Material, Order, OrderItem, RecipeFormula, SavedRecipe, KioskSetting, User
-│   ├── Services/               # GeminiConsultantService
-│   └── Support/                # CheckoutHelper
+│   ├── Services/               # RecipeCalculationService & GeminiConsultantService
+│   └── Support/                # CheckoutHelper, WhatsAppOrderFormatter & ChatMarkdownFormatter
 ├── config/                     # Konfigurasi Laravel & trustedproxy.php
 ├── database/
 │   ├── migrations/             # Skema tabel, indeks komposit & tracking_code
 │   └── seeders/                # MaterialSeeder, RecipeFormulaSeeder, AdminUserSeeder
 ├── docs/                       # Dokumen perancangan, ERD, audit & screenshot tampilan
-├── public/                     # Aset ter-build (Vite), ikon PWA, OG image, manifest & Service Worker
+├── public/                     # Aset ter-build (Vite + font self-hosted), ikon PWA, OG image, manifest & SW v7
 ├── resources/
 │   ├── css/ & js/              # Tailwind CSS v4, app.js, dan admin-charts.js (Chart.js lokal)
-│   └── views/                  # Blade layouts, components & Livewire views
+│   └── views/                  # Blade layouts, components, Livewire views & calculator partials
 ├── routes/                     # web.php, auth.php, user.php, admin.php
-└── tests/Feature/              # 178 automated tests (1.081 assertions)
+└── tests/                      # 194 automated tests (1.192 assertions — Unit & Feature)
 ```
 
 ---

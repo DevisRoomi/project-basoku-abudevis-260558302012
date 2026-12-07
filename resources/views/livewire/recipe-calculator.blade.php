@@ -49,21 +49,21 @@
                 $mobileCannotOrder = empty($breakdown) || $totalMarketCost <= 0 || $budgetError || $availabilityError;
             @endphp
             @if (!$showCheckoutModal && !$showSaveModal && !$budgetError)
-                <div class="lg:hidden sticky bottom-3 z-30 mr-[68px] sm:mr-44">
-                    <div class="rounded-2xl bg-[#2D4235]/95 backdrop-blur-md text-[#F4EFE6] px-2.5 sm:px-4 py-2 shadow-2xl border border-white/15 flex items-center justify-between gap-1.5 sm:gap-3">
-                        <div class="min-w-0 flex-1">
-                            <span class="block text-[9px] sm:text-[9.5px] font-mono uppercase tracking-wider text-[#D8E0D3]/85 truncate">
-                                <span class="min-[380px]:hidden">Total Pasar</span>
-                                <span class="hidden min-[380px]:inline">Uang Belanja Pasar</span>
+                <div class="lg:hidden sticky bottom-3 z-30 mr-[92px] sm:mr-48">
+                    <div class="rounded-2xl bg-[#2D4235]/95 backdrop-blur-md text-[#F4EFE6] px-3 sm:px-4 py-2.5 shadow-2xl border border-white/15 flex flex-col min-[420px]:flex-row min-[420px]:items-center justify-between gap-2 min-[420px]:gap-3">
+                        <div class="min-w-0 flex items-baseline justify-between gap-2 min-[420px]:block min-[420px]:flex-1">
+                            <span class="block text-[9px] sm:text-[9.5px] font-mono uppercase tracking-wider text-[#D8E0D3]/85 shrink-0">
+                                <span class="min-[420px]:hidden">Total Pasar</span>
+                                <span class="hidden min-[420px]:inline">Uang Belanja Pasar</span>
                             </span>
-                            <span class="block text-xs sm:text-sm font-extrabold text-white tabular-nums truncate font-serif">
+                            <span class="block text-sm font-extrabold text-white tabular-nums whitespace-nowrap font-serif">
                                 {{ \Illuminate\Support\Number::currency($totalMarketCost, 'IDR', 'id', precision: 0) }}
                             </span>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
                             <a
                                 href="#panel-struk-racikan"
-                                class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[10.5px] sm:text-xs font-semibold whitespace-nowrap transition-colors"
+                                class="flex-1 min-[420px]:flex-none text-center px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors"
                             >
                                 Struk &darr;
                             </a>
@@ -73,7 +73,7 @@
                                 wire:loading.attr="disabled"
                                 wire:target="openCheckout"
                                 @disabled($mobileCannotOrder)
-                                class="px-2.5 sm:px-3.5 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-[10.5px] sm:text-xs font-bold whitespace-nowrap shadow-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                                class="flex-1 min-[420px]:flex-none px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-[11px] sm:text-xs font-bold whitespace-nowrap shadow-xs transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                             >
                                 Pesan WA
                             </button>

@@ -115,7 +115,7 @@
                         </div>
                         <div class="min-w-0">
                             <span class="block font-bold text-sm text-[#26221E] leading-tight">Daging Sapi</span>
-                            <span class="block text-[11px] text-[#5A534A] mt-0.5 truncate">
+                            <span class="block text-[11px] text-[#5A534A] mt-0.5 leading-snug">
                                 Sapi segar paha / gandik &bull;
                                 @if ($startType === 'own_meat')
                                     <strong class="text-[#2D4235]">Bawa Sendiri (Rp 0)</strong>
@@ -139,7 +139,7 @@
                         </div>
                         <div class="min-w-0">
                             <span class="block font-bold text-sm text-[#26221E] leading-tight">Daging Ayam</span>
-                            <span class="block text-[11px] text-[#5A534A] mt-0.5 truncate">
+                            <span class="block text-[11px] text-[#5A534A] mt-0.5 leading-snug">
                                 Dada ayam fillet bersih &bull;
                                 @if ($startType === 'own_meat')
                                     <strong class="text-[#2D4235]">Bawa Sendiri (Rp 0)</strong>
