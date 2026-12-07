@@ -34,12 +34,11 @@ return new class extends Migration
         if (! Schema::hasTable('recipe_configurations')) {
             Schema::create('recipe_configurations', function (Blueprint $table): void {
                 $table->id();
-                $table->string('name', 100);
-                $table->text('description')->nullable();
-                $table->decimal('meat_ratio', 5, 2);
-                $table->decimal('flour_ratio', 5, 2);
-                $table->decimal('garlic_ratio', 5, 2);
-                $table->decimal('salt_ratio', 5, 2);
+                $table->string('name', 30)->unique();
+                $table->decimal('meat_ratio', 8, 4);
+                $table->decimal('flour_ratio', 8, 4);
+                $table->decimal('seasoning_ratio', 8, 4);
+                $table->decimal('grinding_fee', 12, 2)->default(0.00);
                 $table->boolean('is_active')->default(true);
                 $table->timestamps();
             });

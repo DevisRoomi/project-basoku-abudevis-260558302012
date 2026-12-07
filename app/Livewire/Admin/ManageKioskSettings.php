@@ -2,10 +2,10 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\KioskSetting;
 use App\Support\CheckoutHelper;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -14,6 +14,8 @@ use Livewire\Component;
 #[Title('Pengaturan Kios — BASOKU Admin')]
 class ManageKioskSettings extends Component
 {
+    use AuthorizesAdmin;
+
     public string $wa_number = '';
 
     public string $grinding_fee_per_kg = '15000';
@@ -23,13 +25,6 @@ class ManageKioskSettings extends Component
     public int|string $close_hour = 12;
 
     public ?string $savedNotice = null;
-
-    public function boot(): void
-    {
-        if (! Auth::check() || Auth::user()->role !== 'admin') {
-            abort(403, 'Akses khusus administrator BASOKU.');
-        }
-    }
 
     public function mount(): void
     {
@@ -51,15 +46,9 @@ class ManageKioskSettings extends Component
         $this->wa_number = CheckoutHelper::canonicalPhoneDigits($this->wa_number);
 
         // Normalisasi format ribuan Indonesia pada tarif selepan (mis. "15.000" atau "20.000" -> "20000")
-        $cleanedFee = str_replace(' ', '', trim($this->grinding_fee_per_kg));
-        if (str_contains($cleanedFee, '.') && str_contains($cleanedFee, ',')) {
-            $cleanedFee = str_replace(['.', ','], ['', '.'], $cleanedFee);
-        } elseif (preg_match('/^-?[1-9]\d{0,2}(\.\d{3})+$/', $cleanedFee)) {
-            $cleanedFee = str_replace('.', '', $cleanedFee);
-        } else {
-            $cleanedFee = str_replace(',', '.', $cleanedFee);
-        }
-        $this->grinding_fee_per_kg = $cleanedFee;
+        $trimmedFee = trim($this->grinding_fee_per_kg);
+        $normalizedFee = CheckoutHelper::normalizeIndonesianDecimal($trimmedFee);
+        $this->grinding_fee_per_kg = $normalizedFee !== null ? (string) $normalizedFee : $trimmedFee;
 
         $validated = $this->validate([
             'wa_number' => ['required', 'string', 'regex:/^62[0-9]{8,14}$/'],

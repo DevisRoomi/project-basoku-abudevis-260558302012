@@ -13,14 +13,28 @@
                     Pantau rincian pesanan bakso pelanggan dan perbarui status pengerjaan setelah konfirmasi melalui WhatsApp.
                 </p>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button
+                    type="button"
+                    wire:click="toggleDailyRecap"
+                    aria-expanded="{{ $showDailyRecap ? 'true' : 'false' }}"
+                    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-xs cursor-pointer active:scale-[0.98] border {{ $showDailyRecap ? 'bg-[#C83B2B] text-white border-[#C83B2B]' : 'bg-[#FAF6F0] hover:bg-white text-[#161210] border-[#161210]/15' }}"
+                >
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                    </svg>
+                    <span>Rekap Bahan Harian</span>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold {{ $showDailyRecap ? 'bg-white/20 text-white' : 'bg-[#2D4235]/10 text-[#2D4235]' }}">
+                        {{ $dailyRecap['orders_count'] }}
+                    </span>
+                </button>
                 <button
                     type="button"
                     wire:click="exportCsv"
                     wire:loading.attr="disabled"
                     wire:target="exportCsv"
                     class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2D4235] hover:bg-[#1E2D24] text-white font-semibold text-xs transition-all shadow-xs cursor-pointer active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
-                    title="Unduh rekap data pesanan format CSV / Excel"
+                    title="Unduh rekap data pesanan format CSV / Excel sesuai filter aktif"
                 >
                     <svg class="w-4 h-4 text-emerald-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -69,10 +83,169 @@
                 Dibatalkan ({{ $counts['cancelled'] }})
             </button>
         </div>
+
+        <!-- Bar Pencarian & Filter Tanggal Jadwal Pickup -->
+        <div class="mt-4 pt-4 border-t border-[#161210]/10 flex flex-col lg:flex-row lg:items-center gap-3">
+            <!-- Input Pencarian Kode / Nama / WA -->
+            <div class="relative flex-1 min-w-0">
+                <label for="orderSearchInput" class="sr-only">Cari kode pesanan, nama pemesan, atau nomor WhatsApp</label>
+                <svg class="w-4 h-4 text-[#161210]/40 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                </svg>
+                <input
+                    id="orderSearchInput"
+                    type="search"
+                    wire:model.live.debounce.250ms="search"
+                    placeholder="Cari kode #BSK-, nama pelanggan, atau nomor WA..."
+                    class="w-full pl-10 pr-4 py-2 rounded-xl border border-[#161210]/15 bg-[#FAF6F0]/60 focus:bg-white text-xs text-[#161210] placeholder:text-[#161210]/45 focus:outline-none focus:border-[#2D4235] focus:ring-2 focus:ring-[#2D4235]/15 transition-colors"
+                >
+            </div>
+
+            <!-- Filter Rentang Tanggal Ambil -->
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+                <div class="flex items-center gap-1.5">
+                    <label for="pickupDateFrom" class="text-[11px] font-semibold text-[#161210]/60 whitespace-nowrap">Ambil:</label>
+                    <input
+                        id="pickupDateFrom"
+                        type="date"
+                        wire:model.live="pickupDateFrom"
+                        aria-label="Tanggal ambil mulai"
+                        class="px-2.5 py-1.5 rounded-xl border border-[#161210]/15 bg-[#FAF6F0]/60 focus:bg-white text-xs text-[#161210] focus:outline-none focus:border-[#2D4235]"
+                    >
+                    <span class="text-[#161210]/40">–</span>
+                    <input
+                        id="pickupDateTo"
+                        type="date"
+                        wire:model.live="pickupDateTo"
+                        aria-label="Tanggal ambil sampai"
+                        class="px-2.5 py-1.5 rounded-xl border border-[#161210]/15 bg-[#FAF6F0]/60 focus:bg-white text-xs text-[#161210] focus:outline-none focus:border-[#2D4235]"
+                    >
+                </div>
+
+                @php
+                    $todayStr = now()->format('Y-m-d');
+                    $tomorrowStr = now()->addDay()->format('Y-m-d');
+                @endphp
+                <div class="flex items-center gap-1">
+                    <button
+                        type="button"
+                        wire:click="setPickupDatePreset('today')"
+                        class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer {{ $pickupDateFrom === $todayStr && $pickupDateTo === $todayStr ? 'bg-[#2D4235] text-white border-[#2D4235]' : 'bg-white text-[#161210]/75 border-[#161210]/15 hover:bg-[#FAF6F0]' }}"
+                    >
+                        Hari Ini
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="setPickupDatePreset('tomorrow')"
+                        class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer {{ $pickupDateFrom === $tomorrowStr && $pickupDateTo === $tomorrowStr ? 'bg-[#2D4235] text-white border-[#2D4235]' : 'bg-white text-[#161210]/75 border-[#161210]/15 hover:bg-[#FAF6F0]' }}"
+                    >
+                        Besok
+                    </button>
+                    @if ($hasActiveFilters)
+                        <button
+                            type="button"
+                            wire:click="resetFilters"
+                            class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#C83B2B] bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer"
+                        >
+                            Reset
+                        </button>
+                    @endif
+                </div>
+            </div>
+        </div>
     </header>
 
     <!-- Konten Tabel Pesanan -->
     <div class="p-6 sm:p-8 space-y-6 flex-1">
+
+        <!-- Panel Rekap Kebutuhan Bahan Harian (Antrean Menunggu + Diproses) -->
+        @if ($showDailyRecap)
+            <section aria-label="Rekap Kebutuhan Bahan Harian" class="bg-white rounded-3xl border border-[#2D4235]/20 shadow-sm overflow-hidden">
+                <div class="px-5 sm:px-6 py-4 bg-[#2D4235] text-[#FAF6F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <span class="text-[10px] font-mono uppercase tracking-widest text-emerald-300 font-bold">Persiapan Stok Los Pasar</span>
+                        <h2 class="text-base sm:text-lg font-bold mt-0.5 font-serif">
+                            Rekap Kebutuhan Bahan — {{ $dailyRecap['label'] }}
+                        </h2>
+                        <p class="text-[11px] text-white/75 mt-0.5">
+                            Agregasi otomatis dari seluruh pesanan aktif berstatus <strong>Menunggu</strong> &amp; <strong>Diproses</strong>.
+                        </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <button
+                            type="button"
+                            wire:click="setRecapPreset('today')"
+                            class="px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer {{ $recapPreset === 'today' ? 'bg-[#FAF6F0] text-[#161210]' : 'bg-white/10 text-white hover:bg-white/20' }}"
+                        >
+                            Hari Ini
+                        </button>
+                        <button
+                            type="button"
+                            wire:click="setRecapPreset('tomorrow')"
+                            class="px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer {{ $recapPreset === 'tomorrow' ? 'bg-[#FAF6F0] text-[#161210]' : 'bg-white/10 text-white hover:bg-white/20' }}"
+                        >
+                            Besok
+                        </button>
+                        @if ($pickupDateFrom !== '' || $pickupDateTo !== '')
+                            <button
+                                type="button"
+                                wire:click="setRecapPreset('filtered')"
+                                class="px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer {{ $recapPreset === 'filtered' ? 'bg-[#FAF6F0] text-[#161210]' : 'bg-white/10 text-white hover:bg-white/20' }}"
+                            >
+                                Sesuai Filter Tanggal
+                            </button>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="p-5 sm:p-6 space-y-4">
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                        <div class="p-3.5 rounded-2xl bg-[#FAF6F0] border border-[#161210]/10">
+                            <span class="text-[10px] uppercase font-bold tracking-wider text-[#161210]/55 block">Pesanan Aktif</span>
+                            <span class="text-lg font-extrabold font-mono text-[#161210] mt-0.5 block">{{ $dailyRecap['orders_count'] }} order</span>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-[#FAF6F0] border border-[#161210]/10">
+                            <span class="text-[10px] uppercase font-bold tracking-wider text-[#161210]/55 block">Antrean Selepan</span>
+                            <span class="text-lg font-extrabold font-mono text-[#C83B2B] mt-0.5 block">{{ $dailyRecap['grinding_orders_count'] }} gilingan</span>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                            <span class="text-[10px] uppercase font-bold tracking-wider text-emerald-800/75 block">Stok Daging Kios</span>
+                            <span class="text-lg font-extrabold font-mono text-emerald-900 mt-0.5 block">{{ number_format($dailyRecap['kiosk_meat_grams'] / 1000, 2, ',', '.') }} kg</span>
+                        </div>
+                        <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200">
+                            <span class="text-[10px] uppercase font-bold tracking-wider text-amber-900/75 block">Daging Bawaan Pembeli</span>
+                            <span class="text-lg font-extrabold font-mono text-amber-900 mt-0.5 block">{{ number_format($dailyRecap['own_meat_grams'] / 1000, 2, ',', '.') }} kg</span>
+                        </div>
+                    </div>
+
+                    @if (empty($dailyRecap['items']))
+                        <p class="text-xs text-[#161210]/55 italic py-2">
+                            Belum ada pesanan aktif (Menunggu/Diproses) dengan jadwal ambil pada periode {{ $dailyRecap['label'] }}.
+                        </p>
+                    @else
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                            @foreach ($dailyRecap['items'] as $recapItem)
+                                @php
+                                    $qtyFormatted = fmod($recapItem['total_quantity'], 1.0) === 0.0
+                                        ? number_format($recapItem['total_quantity'], 0, ',', '.')
+                                        : number_format($recapItem['total_quantity'], 1, ',', '.');
+                                @endphp
+                                <div wire:key="recap-item-{{ md5($recapItem['name'].$recapItem['unit']) }}" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#FAF6F0]/70 border border-[#161210]/10 text-xs">
+                                    <div class="min-w-0">
+                                        <span class="font-bold text-[#161210] block truncate">{{ $recapItem['name'] }}</span>
+                                        <span class="text-[10px] uppercase font-mono text-[#161210]/50">{{ $recapItem['category'] }}</span>
+                                    </div>
+                                    <div class="text-right shrink-0">
+                                        <span class="font-mono font-extrabold text-[#2D4235] block">{{ $qtyFormatted }} {{ $recapItem['unit'] }}</span>
+                                        <span class="text-[10px] font-mono text-[#161210]/55">Rp {{ number_format($recapItem['total_subtotal'], 0, ',', '.') }}</span>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            </section>
+        @endif
 
         <!-- Flash Message Sukses -->
         @if (session()->has('success'))
@@ -612,7 +785,7 @@
             <div style="text-align: center; border-bottom: 1px dashed #000; padding-bottom: 8px; margin-bottom: 8px;">
                 <h2 style="font-size: 15px; font-weight: bold; margin: 0; text-transform: uppercase; letter-spacing: 1px;">KIOS BASOKU</h2>
                 <p style="margin: 2px 0 0; font-size: 10px;">Bahan & Selepan Gilingan Bakso Pasar</p>
-                <p style="margin: 1px 0 0; font-size: 9px;">WA: {{ config('services.kiosk.wa_number', '0851-2279-7969') }}</p>
+                <p style="margin: 1px 0 0; font-size: 9px;">WA: {{ \App\Support\CheckoutHelper::kioskWhatsAppDigits() }}</p>
             </div>
 
             <div style="font-size: 11px; margin-bottom: 8px; border-bottom: 1px dashed #000; padding-bottom: 6px;">

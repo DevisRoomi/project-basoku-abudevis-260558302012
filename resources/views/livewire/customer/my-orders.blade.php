@@ -232,7 +232,7 @@
                             @endif
 
                             <a
-                                href="https://wa.me/{{ config('services.kiosk.wa_number', '6285122797969') }}?text={{ urlencode('Halo Kios BASOKU, saya mau konfirmasi pesanan '.$orderCode.' atas nama '.$order->customer_name) }}"
+                                href="https://wa.me/{{ \App\Support\CheckoutHelper::kioskWhatsAppDigits() }}?text={{ urlencode('Halo Kios BASOKU, saya mau konfirmasi pesanan '.$orderCode.' atas nama '.$order->customer_name) }}"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label="Chat Kios via WhatsApp untuk pesanan {{ $orderCode }}"

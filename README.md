@@ -166,6 +166,15 @@ Setelah menjalankan `php artisan db:seed` pada lingkungan lokal (`APP_ENV=local`
 - **Email:** `admin@basoku.com`
 - **Password:** `password` *(dapat dikustomisasi lewat `ADMIN_EMAIL` & `ADMIN_PASSWORD` di `.env`; di produksi `ADMIN_PASSWORD` wajib diisi)*
 
+### Checklist Konfigurasi Produksi (`.env`)
+Sebelum menayangkan ke server publik (cPanel / VPS / di balik Cloudflare atau Nginx reverse proxy), pastikan variabel berikut diatur dengan benar:
+- `APP_ENV=production`, `APP_DEBUG=false`, dan `APP_LOCALE=id` (fallback bahasa Indonesia juga telah disetel di `config/app.php`).
+- `TRUSTED_PROXIES=*` (atau daftar IP proxy Cloudflare/Nginx Anda) agar `request()->ip()` membaca IP asli pengunjung dan `RateLimiter` tidak terbagi secara global di balik reverse proxy.
+- `SESSION_SECURE_COOKIE=true` (wajib saat berjalan di atas HTTPS) dan `SESSION_ENCRYPT=true` bila diinginkan.
+- `MAIL_MAILER=smtp` (atau `resend`/`ses`) beserta kredensial `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, dan `MAIL_FROM_ADDRESS` agar fitur **Lupa Kata Sandi** (`/lupa-kata-sandi`) benar-benar mengirim tautan reset ke email pengguna.
+- `GEMINI_API_KEY=...` (opsional; tanpa API key, konsultan AI tetap berjalan normal menggunakan fallback lokal berbasis data database).
+- `KIOSK_WA_NUMBER=628...` (format lokal `08...` juga otomatis dinormalisasi menjadi `62...` di seluruh tautan WhatsApp).
+
 ### Menjalankan Automated Tests
 Untuk memverifikasi seluruh fitur berjalan tanpa error (menggunakan SQLite `:memory:` sehingga aman terhadap database utama):
 ```bash

@@ -165,7 +165,7 @@ class RecipeCalculator extends Component
             $this->customFlourRatio = 20;
         }
 
-        $this->sellerWaNumber = (string) config('services.kiosk.wa_number', '6285122797969');
+        $this->sellerWaNumber = CheckoutHelper::kioskWhatsAppDigits();
 
         $preset = request()->query('preset');
         if (is_string($preset) && in_array($preset, ['enak', 'seimbang', 'ekonomis', 'kustom'], true)) {
@@ -1903,7 +1903,7 @@ class RecipeCalculator extends Component
         $lines[] = '';
         $lines[] = 'Mohon konfirmasi pesanan ini agar bahan dapat disiapkan sebelum waktu pengambilan. Terima kasih!';
 
-        $waNumber = (string) config('services.kiosk.wa_number', '6285122797969');
+        $waNumber = CheckoutHelper::kioskWhatsAppDigits();
         $waText = urlencode(implode("\n", $lines));
 
         // 4. Tampilkan modal konfirmasi berisi kode pesanan acak #BSK-XXXXXX, tombol WA, dan tautan lacak pesanan

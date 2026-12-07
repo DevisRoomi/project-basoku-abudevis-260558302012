@@ -141,12 +141,13 @@ class ManageAccount extends Component
 
         $this->validate([
             'current_password' => ['required', 'string', 'current_password'],
-            'password' => ['required', 'string', 'min:8', 'max:128', 'confirmed', 'different:current_password'],
+            'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed', 'different:current_password'],
         ], [
             'current_password.required' => 'Kata sandi saat ini wajib diisi.',
             'current_password.current_password' => 'Kata sandi saat ini tidak sesuai.',
             'password.required' => 'Kata sandi baru wajib diisi.',
             'password.min' => 'Kata sandi baru minimal 8 karakter.',
+            'password.max' => 'Kata sandi baru maksimal 72 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
             'password.different' => 'Kata sandi baru harus berbeda dari kata sandi saat ini.',
         ]);

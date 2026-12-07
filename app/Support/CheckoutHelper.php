@@ -43,6 +43,53 @@ class CheckoutHelper
     }
 
     /**
+     * Nomor WhatsApp resmi kios dalam format digit kanonik 62... agar tautan https://wa.me/... selalu valid.
+     */
+    public static function kioskWhatsAppDigits(): string
+    {
+        $canonical = self::canonicalPhoneDigits((string) config('services.kiosk.wa_number', '6285122797969'));
+
+        return $canonical !== '' ? $canonical : '6285122797969';
+    }
+
+    /**
+     * Normalisasi angka format Indonesia ke float:
+     * - Mendukung ribuan bertitik ("10.000", "140.000", "140.000,50")
+     * - Mendukung desimal koma ("12,5", "2750,5") maupun desimal titik ("12.5", "0.25")
+     */
+    public static function normalizeIndonesianDecimal(mixed $value): ?float
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return is_finite((float) $value) ? (float) $value : null;
+        }
+
+        $cleaned = str_replace(' ', '', trim((string) $value));
+        if ($cleaned === '') {
+            return null;
+        }
+
+        if (str_contains($cleaned, '.') && str_contains($cleaned, ',')) {
+            // Format Indonesia penuh: "140.000,50" -> "140000.50"
+            $cleaned = str_replace(['.', ','], ['', '.'], $cleaned);
+        } elseif (preg_match('/^-?[1-9]\d{0,2}(\.\d{3})+$/', $cleaned) === 1) {
+            // Format ribuan Indonesia tanpa koma: "10.000" -> "10000" (tidak menelan desimal seperti "0.500")
+            $cleaned = str_replace('.', '', $cleaned);
+        } else {
+            $cleaned = str_replace(',', '.', $cleaned);
+        }
+
+        if (! is_numeric($cleaned)) {
+            return null;
+        }
+
+        return (float) $cleaned;
+    }
+
+    /**
      * Format kode pesanan seragam (#BSK-7K9M2P untuk order baru atau fallback #BSK-00001 untuk data legacy).
      */
     public static function formatOrderCode(Order|int $order): string

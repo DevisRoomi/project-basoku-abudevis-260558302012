@@ -136,9 +136,9 @@ class ExampleTest extends TestCase
             ->assertViewHas('seimbangCount', 1)
             ->assertViewHas('ekonomisCount', 1);
 
-        // Test route alias /admin/analytics
+        // Test route alias /admin/analytics mengarah permanen (301) ke /admin/dashboard
         $analyticsResponse = $this->actingAs($admin)->get('/admin/analytics');
-        $analyticsResponse->assertStatus(200);
-        $analyticsResponse->assertSee('Selamat Datang di Dasbor Admin BASOKU');
+        $analyticsResponse->assertStatus(301);
+        $analyticsResponse->assertRedirect('/admin/dashboard');
     }
 }

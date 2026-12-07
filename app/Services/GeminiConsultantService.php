@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Material;
 use App\Models\RecipeFormula;
+use App\Support\CheckoutHelper;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -220,18 +221,7 @@ class GeminiConsultantService
      */
     protected function kioskWhatsAppInfo(): array
     {
-        $raw = preg_replace('/[^0-9]/', '', (string) config('services.kiosk.wa_number', '6285122797969')) ?? '6285122797969';
-        if ($raw === '') {
-            $raw = '6285122797969';
-        }
-
-        if (str_starts_with($raw, '0')) {
-            $digits = '62'.substr($raw, 1);
-        } elseif (! str_starts_with($raw, '62')) {
-            $digits = '62'.$raw;
-        } else {
-            $digits = $raw;
-        }
+        $digits = CheckoutHelper::kioskWhatsAppDigits();
 
         $local = str_starts_with($digits, '62') ? '0'.substr($digits, 2) : $digits;
         $display = preg_replace('/^(\d{4})(\d{4})(\d+)$/', '$1-$2-$3', $local) ?? $local;

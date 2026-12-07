@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Material;
 use App\Models\Order;
+use App\Support\CheckoutHelper;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -17,6 +19,7 @@ use Livewire\WithPagination;
 #[Title('Manajemen Pesanan — BASOKU Admin')]
 class ManageOrders extends Component
 {
+    use AuthorizesAdmin;
     use WithPagination;
 
     public bool $showDetailModal = false;
@@ -26,6 +29,19 @@ class ManageOrders extends Component
 
     // Filter status tab: 'all', 'pending', 'processing', 'completed', 'cancelled'
     public string $statusFilter = 'all';
+
+    // Pencarian kode (#BSK-...), nama pelanggan, atau nomor WA
+    public string $search = '';
+
+    // Filter rentang tanggal jadwal pickup (YYYY-MM-DD)
+    public string $pickupDateFrom = '';
+
+    public string $pickupDateTo = '';
+
+    // Panel rekap agregasi kebutuhan bahan harian untuk antrean pending + processing
+    public bool $showDailyRecap = false;
+
+    public string $recapPreset = 'today';
 
     /**
      * Normalisasi status pesanan (mendukung nilai lama bahasa Indonesia dan standar Inggris).
@@ -40,26 +56,67 @@ class ManageOrders extends Component
         $this->resetPage();
     }
 
-    /**
-     * Pastikan pengguna memiliki peran admin pada setiap lifecycle request.
-     */
-    public function boot(): void
+    public function updatedSearch(): void
     {
-        if (! Auth::check() || Auth::user()->role !== 'admin') {
-            abort(403, 'Akses khusus administrator BASOKU.');
+        $this->resetPage();
+    }
+
+    public function updatedPickupDateFrom(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedPickupDateTo(): void
+    {
+        $this->resetPage();
+    }
+
+    /**
+     * Terapkan tombol pintas rentang tanggal jadwal ambil.
+     */
+    public function setPickupDatePreset(string $preset): void
+    {
+        $today = now()->format('Y-m-d');
+        $tomorrow = now()->addDay()->format('Y-m-d');
+
+        match ($preset) {
+            'today' => [$this->pickupDateFrom, $this->pickupDateTo] = [$today, $today],
+            'tomorrow' => [$this->pickupDateFrom, $this->pickupDateTo] = [$tomorrow, $tomorrow],
+            'week' => [$this->pickupDateFrom, $this->pickupDateTo] = [$today, now()->addDays(6)->format('Y-m-d')],
+            default => [$this->pickupDateFrom, $this->pickupDateTo] = ['', ''],
+        };
+
+        $this->resetPage();
+    }
+
+    /**
+     * Buka/tutup panel rekap kebutuhan bahan harian.
+     */
+    public function toggleDailyRecap(): void
+    {
+        $this->showDailyRecap = ! $this->showDailyRecap;
+    }
+
+    /**
+     * Ubah target hari rekap bahan ('today', 'tomorrow', atau 'filtered').
+     */
+    public function setRecapPreset(string $preset): void
+    {
+        if (in_array($preset, ['today', 'tomorrow', 'filtered'], true)) {
+            $this->recapPreset = $preset;
         }
     }
 
     /**
-     * Pastikan hanya admin yang dapat mengakses.
+     * Bersihkan seluruh filter pencarian, status, dan rentang tanggal.
      */
-    public function mount(): mixed
+    public function resetFilters(): void
     {
-        if (! Auth::check() || Auth::user()->role !== 'admin') {
-            return $this->redirect('/masuk', navigate: true);
-        }
-
-        return null;
+        $this->statusFilter = 'all';
+        $this->search = '';
+        $this->pickupDateFrom = '';
+        $this->pickupDateTo = '';
+        $this->resetPage();
     }
 
     /**
@@ -162,12 +219,96 @@ class ManageOrders extends Component
     }
 
     /**
+     * Parse input tanggal YYYY-MM-DD secara aman tanpa memicu exception pada input tidak valid.
+     */
+    protected function parseFilterDate(string $value): ?Carbon
+    {
+        $trimmed = trim($value);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $trimmed) !== 1) {
+            return null;
+        }
+
+        try {
+            return Carbon::createFromFormat('Y-m-d', $trimmed);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Bangun query dasar pesanan yang konsisten untuk tampilan tabel dan ekspor CSV (mendukung alias status legacy,
+     * pencarian kode/nama/WA, dan rentang tanggal jadwal ambil).
+     *
+     * @return Builder<Order>
+     */
+    protected function buildFilteredOrdersQuery(
+        string $statusFilter,
+        string $search,
+        string $pickupDateFrom,
+        string $pickupDateTo,
+    ): Builder {
+        $query = Order::query();
+
+        if ($statusFilter !== 'all') {
+            $query->whereIn('status', Order::aliasesFor($statusFilter));
+        }
+
+        $trimmedSearch = trim($search);
+        if ($trimmedSearch !== '') {
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($trimmedSearch));
+            $codeCandidate = strtoupper(ltrim(preg_replace('/\s+/', '', $trimmedSearch) ?? '', '#'));
+            $escapedCode = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $codeCandidate);
+            $phoneDigits = preg_replace('/[^0-9]/', '', $trimmedSearch) ?? '';
+            $canonicalPhone = strlen($phoneDigits) >= 4 ? CheckoutHelper::canonicalPhoneDigits($phoneDigits) : '';
+            $localPhone = str_starts_with($canonicalPhone, '62') ? '0'.substr($canonicalPhone, 2) : '';
+            $legacyId = preg_match('/^(?:#?BSK-)?0*([1-9][0-9]*)$/i', $trimmedSearch, $matches) === 1
+                ? (int) $matches[1]
+                : null;
+
+            $query->where(function (Builder $sub) use ($escaped, $escapedCode, $phoneDigits, $canonicalPhone, $localPhone, $legacyId): void {
+                $sub->whereRaw('LOWER(customer_name) LIKE ?', ["%{$escaped}%"])
+                    ->orWhereRaw('UPPER(COALESCE(tracking_code, \'\')) LIKE ?', ["%{$escapedCode}%"])
+                    ->orWhere('customer_phone', 'like', "%{$escaped}%");
+
+                if ($legacyId !== null) {
+                    $sub->orWhere('id', $legacyId);
+                }
+
+                if (strlen($phoneDigits) >= 4) {
+                    $sub->orWhere('customer_phone', 'like', "%{$phoneDigits}%");
+                    if ($canonicalPhone !== '') {
+                        $sub->orWhere('customer_phone', 'like', "%{$canonicalPhone}%");
+                    }
+                    if ($localPhone !== '') {
+                        $sub->orWhere('customer_phone', 'like', "%{$localPhone}%");
+                    }
+                }
+            });
+        }
+
+        $fromDate = $this->parseFilterDate($pickupDateFrom);
+        if ($fromDate !== null) {
+            $query->where('pickup_at', '>=', $fromDate->copy()->startOfDay());
+        }
+
+        $toDate = $this->parseFilterDate($pickupDateTo);
+        if ($toDate !== null) {
+            $query->where('pickup_at', '<=', $toDate->copy()->endOfDay());
+        }
+
+        return $query;
+    }
+
+    /**
      * Ekspor data pesanan ke file CSV native stream menggunakan keyset pagination (lazyByIdDesc) & cache material di memori.
      */
     public function exportCsv()
     {
         $fileName = 'rekap-pesanan-basoku-'.now()->format('Y-m-d-His').'.csv';
         $statusFilter = $this->statusFilter;
+        $search = $this->search;
+        $pickupDateFrom = $this->pickupDateFrom;
+        $pickupDateTo = $this->pickupDateTo;
 
         $headers = [
             'Content-Type' => 'text/csv; charset=UTF-8',
@@ -177,7 +318,7 @@ class ManageOrders extends Component
             'Expires' => '0',
         ];
 
-        return response()->stream(function () use ($statusFilter): void {
+        return response()->stream(function () use ($statusFilter, $search, $pickupDateFrom, $pickupDateTo): void {
             $handle = fopen('php://output', 'w');
 
             // BOM UTF-8 agar Excel mengenali encoding secara otomatis
@@ -200,11 +341,8 @@ class ManageOrders extends Component
             ]);
 
             $materialsById = Material::withTrashed()->get()->keyBy('id');
-            $query = Order::query()->with('orderItems');
-
-            if ($statusFilter !== 'all') {
-                $query->where('status', Order::normalizeStatus($statusFilter));
-            }
+            $query = $this->buildFilteredOrdersQuery($statusFilter, $search, $pickupDateFrom, $pickupDateTo)
+                ->with('orderItems');
 
             foreach ($query->lazyByIdDesc(200) as $order) {
                 $flourWeight = (int) round($order->orderItems
@@ -266,15 +404,9 @@ class ManageOrders extends Component
      */
     public function getCustomerWaUrl(Order $order): ?string
     {
-        $digits = preg_replace('/[^0-9]/', '', (string) ($order->customer_phone ?? ''));
-        if (empty($digits)) {
+        $digits = CheckoutHelper::canonicalPhoneDigits($order->customer_phone);
+        if ($digits === '') {
             return null;
-        }
-
-        if (str_starts_with($digits, '0')) {
-            $digits = '62'.substr($digits, 1);
-        } elseif (! str_starts_with($digits, '62')) {
-            $digits = '62'.$digits;
         }
 
         $orderCode = $order->orderCode();
@@ -296,24 +428,161 @@ class ManageOrders extends Component
     }
 
     /**
-     * Logout admin.
+     * Agregasi kebutuhan bahan operasional harian dari pesanan antrean aktif (pending + processing).
+     *
+     * @return array{
+     *     label: string,
+     *     orders_count: int,
+     *     grinding_orders_count: int,
+     *     kiosk_meat_grams: float,
+     *     own_meat_grams: float,
+     *     items: list<array{name: string, category: string, unit: string, total_quantity: float, total_subtotal: float}>
+     * }
      */
-    public function logout()
+    protected function buildDailyMaterialRecap(): array
     {
-        Auth::logout();
-        session()->invalidate();
-        session()->regenerateToken();
+        $activeStatuses = array_values(array_unique(array_merge(
+            Order::aliasesFor('pending'),
+            Order::aliasesFor('processing'),
+        )));
 
-        return $this->redirect('/masuk', navigate: true);
+        $query = Order::query()
+            ->with('orderItems')
+            ->whereIn('status', $activeStatuses);
+
+        $fromDate = $this->parseFilterDate($this->pickupDateFrom);
+        $toDate = $this->parseFilterDate($this->pickupDateTo);
+
+        if ($this->recapPreset === 'filtered' && ($fromDate !== null || $toDate !== null)) {
+            if ($fromDate !== null) {
+                $query->where('pickup_at', '>=', $fromDate->copy()->startOfDay());
+            }
+            if ($toDate !== null) {
+                $query->where('pickup_at', '<=', $toDate->copy()->endOfDay());
+            }
+            $label = trim(($fromDate?->format('d M Y') ?? '...').' – '.($toDate?->format('d M Y') ?? '...'));
+        } elseif ($this->recapPreset === 'tomorrow') {
+            $target = now()->addDay();
+            $query->whereBetween('pickup_at', [$target->copy()->startOfDay(), $target->copy()->endOfDay()]);
+            $label = 'Besok ('.$target->format('d M Y').')';
+        } else {
+            $target = now();
+            $query->whereBetween('pickup_at', [$target->copy()->startOfDay(), $target->copy()->endOfDay()]);
+            $label = 'Hari Ini ('.$target->format('d M Y').')';
+        }
+
+        $orders = $query->get();
+        $materialsById = Material::withTrashed()->get()->keyBy('id');
+
+        $grindingOrdersCount = 0;
+        $kioskMeatGrams = 0.0;
+        $ownMeatGrams = 0.0;
+        $aggregated = [];
+
+        foreach ($orders as $order) {
+            if ((float) $order->grinding_fee > 0) {
+                $grindingOrdersCount++;
+            }
+
+            foreach ($order->orderItems as $item) {
+                $rawName = trim((string) $item->material_name);
+                $rawUnit = trim((string) $item->unit);
+                $lowerName = mb_strtolower($rawName);
+                $lowerUnit = mb_strtolower($rawUnit);
+
+                if (str_contains($lowerName, 'selepan') || $lowerUnit === 'jasa') {
+                    continue;
+                }
+
+                $material = $item->material_id ? $materialsById->get($item->material_id) : null;
+                $category = strtolower((string) ($material?->category ?? ''));
+                if ($category === '') {
+                    $category = match (true) {
+                        str_contains($lowerName, 'daging') => 'daging',
+                        str_contains($lowerName, 'tepung') => 'tepung',
+                        str_contains($lowerName, 'bawang') || str_contains($lowerName, 'garam') || str_contains($lowerName, 'merica') => 'bumbu',
+                        str_contains($lowerName, 'telur') => 'pengikat',
+                        str_contains($lowerName, 'micin') || str_contains($lowerName, 'masako') => 'penyedap',
+                        default => 'tambahan',
+                    };
+                }
+
+                $qty = (float) $item->quantity;
+                $subtotal = (float) $item->subtotal;
+
+                // Daging bawaan sendiri (Rp 0) dicatat terpisah agar kios tidak keliru menyiapkan stok daging
+                if ($category === 'daging' && $order->start_type === 'own_meat' && $subtotal <= 0.0) {
+                    $ownMeatGrams += ($lowerUnit === 'gram' || $lowerUnit === 'g')
+                        ? $qty
+                        : ($qty * ($material ? $material->effectivePackageWeight(1000.0) : 1000.0));
+
+                    continue;
+                }
+
+                if ($category === 'daging') {
+                    $kioskMeatGrams += ($lowerUnit === 'gram' || $lowerUnit === 'g')
+                        ? $qty
+                        : ($qty * ($material ? $material->effectivePackageWeight(1000.0) : 1000.0));
+                }
+
+                $displayName = $material?->name ?? (preg_replace('/\s*\(pakai\s+[^)]+\)$/i', '', $rawName) ?: $rawName);
+                $displayUnit = $rawUnit !== '' ? $rawUnit : 'unit';
+                $groupKey = mb_strtolower($displayName).'|'.mb_strtolower($displayUnit);
+
+                if (! isset($aggregated[$groupKey])) {
+                    $aggregated[$groupKey] = [
+                        'name' => $displayName,
+                        'category' => $category,
+                        'unit' => $displayUnit,
+                        'total_quantity' => 0.0,
+                        'total_subtotal' => 0.0,
+                    ];
+                }
+
+                $aggregated[$groupKey]['total_quantity'] = round($aggregated[$groupKey]['total_quantity'] + $qty, 2);
+                $aggregated[$groupKey]['total_subtotal'] = round($aggregated[$groupKey]['total_subtotal'] + $subtotal, 2);
+            }
+        }
+
+        $categoryRank = [
+            'daging' => 1,
+            'tepung' => 2,
+            'bumbu' => 3,
+            'penyedap' => 4,
+            'pengikat' => 5,
+            'tambahan' => 6,
+        ];
+
+        $items = array_values($aggregated);
+        usort($items, function (array $a, array $b) use ($categoryRank): int {
+            $rankCmp = ($categoryRank[$a['category']] ?? 9) <=> ($categoryRank[$b['category']] ?? 9);
+            if ($rankCmp !== 0) {
+                return $rankCmp;
+            }
+
+            return strcmp(mb_strtolower($a['name']), mb_strtolower($b['name']));
+        });
+
+        return [
+            'label' => $label,
+            'orders_count' => $orders->count(),
+            'grinding_orders_count' => $grindingOrdersCount,
+            'kiosk_meat_grams' => round($kioskMeatGrams, 2),
+            'own_meat_grams' => round($ownMeatGrams, 2),
+            'items' => $items,
+        ];
     }
 
     public function render()
     {
-        $query = Order::query()->with('user:id')->orderBy('created_at', 'desc');
-
-        if ($this->statusFilter !== 'all') {
-            $query->where('status', Order::normalizeStatus($this->statusFilter));
-        }
+        $query = $this->buildFilteredOrdersQuery(
+            $this->statusFilter,
+            $this->search,
+            $this->pickupDateFrom,
+            $this->pickupDateTo,
+        )
+            ->with('user:id')
+            ->orderBy('created_at', 'desc');
 
         $orders = (clone $query)->paginate(15);
         if ($orders->currentPage() > $orders->lastPage() && $orders->lastPage() >= 1) {
@@ -321,7 +590,7 @@ class ManageOrders extends Component
             $orders = (clone $query)->paginate(15, ['*'], 'page', $orders->lastPage());
         }
 
-        // Hitung total pesanan per status memanfaatkan index orders_status_index (sargable) lalu gabungkan alias di PHP
+        // Hitung total pesanan per status memanfaatkan index orders_status_created_index (sargable) lalu gabungkan alias di PHP
         $rawStatusCounts = Order::query()
             ->selectRaw('status, count(*) as total')
             ->groupBy('status')
@@ -353,10 +622,17 @@ class ManageOrders extends Component
             }
         }
 
+        $hasActiveFilters = trim($this->search) !== ''
+            || trim($this->pickupDateFrom) !== ''
+            || trim($this->pickupDateTo) !== ''
+            || $this->statusFilter !== 'all';
+
         return view('livewire.admin.manage-orders', [
             'orders' => $orders,
             'counts' => $counts,
             'selectedOrder' => $selectedOrder,
+            'hasActiveFilters' => $hasActiveFilters,
+            'dailyRecap' => $this->buildDailyMaterialRecap(),
         ]);
     }
 }

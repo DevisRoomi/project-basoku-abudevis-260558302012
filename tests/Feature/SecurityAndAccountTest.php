@@ -7,6 +7,7 @@ use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\ResetPassword;
 use App\Models\User;
+use App\Support\CheckoutHelper;
 use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -346,5 +347,45 @@ class SecurityAndAccountTest extends TestCase
 
         $this->assertNotEmpty($first->get('statusMessage'));
         $this->assertSame($first->get('statusMessage'), $second->get('statusMessage'));
+    }
+
+    public function test_password_max_72_kiosk_wa_canonicalization_and_get_only_301_redirects(): void
+    {
+        // 1. Validasi password diseragamkan maks 72 byte (batas internal Bcrypt) di ManageAccount & ResetPassword
+        $user = User::factory()->create([
+            'email' => 'bcrypt@example.com',
+            'password' => Hash::make('sandiAwal123'),
+            'role' => 'customer',
+        ]);
+
+        $tooLongPassword = str_repeat('a', 73);
+        Livewire::actingAs($user)
+            ->test(ManageAccount::class)
+            ->set('current_password', 'sandiAwal123')
+            ->set('password', $tooLongPassword)
+            ->set('password_confirmation', $tooLongPassword)
+            ->call('updatePassword')
+            ->assertHasErrors(['password']);
+
+        $token = Password::broker()->createToken($user);
+        Livewire::test(ResetPassword::class, ['token' => $token])
+            ->set('email', 'bcrypt@example.com')
+            ->set('password', $tooLongPassword)
+            ->set('password_confirmation', $tooLongPassword)
+            ->call('resetPassword')
+            ->assertHasErrors(['password']);
+
+        // 2. PBUG-01: Nomor WA lokal ('0851-...') di config otomatis ternormalisasi ke 62... pada CheckoutHelper
+        config()->set('services.kiosk.wa_number', '0851-2279-7969');
+        $this->assertSame('6285122797969', CheckoutHelper::kioskWhatsAppDigits());
+
+        config()->set('services.kiosk.wa_number', '+62 812 9999 8888');
+        $this->assertSame('6281299998888', CheckoutHelper::kioskWhatsAppDigits());
+
+        // 3. Alias redirect bersifat permanen 301 dan GET-only (POST ditolak 405)
+        $this->app['auth']->guard()->logout();
+        $this->get('/katalog')->assertStatus(301)->assertRedirect('/daftar-harga');
+        $this->get('/login')->assertStatus(301)->assertRedirect('/masuk');
+        $this->post('/katalog')->assertStatus(405);
     }
 }

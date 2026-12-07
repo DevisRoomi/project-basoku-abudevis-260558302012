@@ -186,7 +186,7 @@
                         </div>
                         <div class="flex flex-wrap gap-2.5">
                             <a
-                                href="https://wa.me/{{ config('services.kiosk.wa_number', '6285122797969') }}?text={{ urlencode('Halo Kios BASOKU, saya ingin menanyakan progres pesanan '.$orderCodeLabel.' atas nama '.$order->customer_name) }}"
+                                href="https://wa.me/{{ \App\Support\CheckoutHelper::kioskWhatsAppDigits() }}?text={{ urlencode('Halo Kios BASOKU, saya ingin menanyakan progres pesanan '.$orderCodeLabel.' atas nama '.$order->customer_name) }}"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2D4235] hover:bg-[#1E2D24] text-white text-xs font-bold transition-colors"

@@ -2,10 +2,10 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Material;
 use App\Models\RecipeFormula;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
@@ -15,6 +15,8 @@ use Livewire\Component;
 #[Title('Konfigurasi Formula Resep — BASOKU Admin')]
 class ManageRecipes extends Component
 {
+    use AuthorizesAdmin;
+
     // State Modal Edit
     public bool $showModal = false;
 
@@ -37,28 +39,12 @@ class ManageRecipes extends Component
     public ?string $description = '';
 
     /**
-     * Pastikan pengguna memiliki peran admin pada setiap lifecycle request.
+     * Pastikan formula default tersedia saat pertama kali dibuka.
      */
-    public function boot(): void
+    public function mount(): void
     {
-        if (! Auth::check() || Auth::user()->role !== 'admin') {
-            abort(403, 'Akses khusus administrator BASOKU.');
-        }
-    }
-
-    /**
-     * Otorisasi role admin.
-     */
-    public function mount(): mixed
-    {
-        if (! Auth::check() || Auth::user()->role !== 'admin') {
-            return $this->redirect('/masuk', navigate: true);
-        }
-
         // Pastikan formula default tersedia jika tabel kosong
         $this->ensureDefaultFormulasExist();
-
-        return null;
     }
 
     /**

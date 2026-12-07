@@ -234,9 +234,15 @@
 
             <!-- Footer Tabel Informatif -->
             <div class="px-6 py-4 bg-[#FAF6F0]/40 border-t border-[#161210]/10 flex flex-col sm:flex-row items-center justify-between text-xs text-[#161210]/60 gap-2">
-                <span>Total <strong>{{ $materials->count() }}</strong> bahan baku tercatat.</span>
+                <span>Total <strong>{{ $materials->total() }}</strong> bahan baku tercatat.</span>
                 <span class="italic text-[11px]">*Perubahan harga langsung berpengaruh pada kalkulator racikan publik.</span>
             </div>
+
+            @if ($materials->hasPages())
+                <div class="px-6 py-4 bg-[#FAF6F0]/30 border-t border-[#161210]/10">
+                    {{ $materials->links() }}
+                </div>
+            @endif
         </div>
 
     </div>

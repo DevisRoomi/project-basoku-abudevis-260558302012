@@ -2,18 +2,23 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Material;
-use Illuminate\Support\Facades\Auth;
+use App\Support\CheckoutHelper;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('components.layouts.admin')]
 #[Title('Kelola Harga Bahan — BASOKU Admin')]
 class ManageMaterials extends Component
 {
+    use AuthorizesAdmin;
+    use WithPagination;
+
     // State Modal
     public bool $showModal = false;
 
@@ -52,24 +57,9 @@ class ManageMaterials extends Component
     // Filter Kategori (opsional di tabel)
     public string $selectedCategory = 'semua';
 
-    /**
-     * Pastikan pengguna memiliki peran admin pada setiap lifecycle request.
-     */
-    public function boot(): void
+    public function updatedSelectedCategory(): void
     {
-        if (! Auth::check() || Auth::user()->role !== 'admin') {
-            abort(403, 'Akses khusus administrator BASOKU.');
-        }
-    }
-
-    /**
-     * Pastikan hanya admin yang dapat mengakses.
-     */
-    public function mount()
-    {
-        if (! Auth::check() || Auth::user()->role !== 'admin') {
-            return $this->redirect('/masuk', navigate: true);
-        }
+        $this->resetPage();
     }
 
     /**
@@ -124,40 +114,11 @@ class ManageMaterials extends Component
     }
 
     /**
-     * Normalisasi string angka Indonesia:
-     * - Mendukung format ribuan bertitik ("10.000", "140.000", "140.000,50")
-     * - Mendukung desimal koma ("12,5", "2750,5") maupun desimal titik ("12.5", "0.25")
+     * Normalisasi string angka Indonesia memakai helper terpusat CheckoutHelper.
      */
     protected function normalizeDecimal(mixed $value): ?float
     {
-        if ($value === null) {
-            return null;
-        }
-
-        if (is_int($value) || is_float($value)) {
-            return is_finite((float) $value) ? (float) $value : null;
-        }
-
-        $cleaned = str_replace(' ', '', trim((string) $value));
-        if ($cleaned === '') {
-            return null;
-        }
-
-        if (str_contains($cleaned, '.') && str_contains($cleaned, ',')) {
-            // Format Indonesia penuh: "140.000,50" -> "140000.50"
-            $cleaned = str_replace(['.', ','], ['', '.'], $cleaned);
-        } elseif (preg_match('/^-?[1-9]\d{0,2}(\.\d{3})+$/', $cleaned)) {
-            // Format ribuan Indonesia tanpa koma: "10.000" -> "10000" (tidak menelan desimal seperti "0.500")
-            $cleaned = str_replace('.', '', $cleaned);
-        } else {
-            $cleaned = str_replace(',', '.', $cleaned);
-        }
-
-        if (! is_numeric($cleaned)) {
-            return null;
-        }
-
-        return (float) $cleaned;
+        return CheckoutHelper::normalizeIndonesianDecimal($value);
     }
 
     /**
@@ -324,7 +285,21 @@ class ManageMaterials extends Component
                 'required',
                 'string',
                 'max:100',
-                Rule::unique('materials', 'name')->whereNull('deleted_at')->ignore($this->materialId),
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $normalizedName = mb_strtolower(trim((string) $value));
+                    if ($normalizedName === '') {
+                        return;
+                    }
+
+                    $duplicateExists = Material::query()
+                        ->whereRaw('LOWER(name) = ?', [$normalizedName])
+                        ->when($this->isEditing && $this->materialId, fn ($query) => $query->whereKeyNot($this->materialId))
+                        ->exists();
+
+                    if ($duplicateExists) {
+                        $fail('Nama bahan baku ini sudah terdaftar di katalog.');
+                    }
+                },
             ],
             'category' => ['required', 'string', 'in:daging,tepung,bumbu,penyedap,pengikat,tambahan'],
             'selling_mode' => ['required', 'in:curah,kemasan,satuan'],
@@ -404,7 +379,9 @@ class ManageMaterials extends Component
 
             session()->flash('success', "Harga dan data bahan '{$material->name}' berhasil diperbarui.");
         } else {
-            $trashedMatch = Material::onlyTrashed()->where('name', $this->name)->first();
+            $trashedMatch = Material::onlyTrashed()
+                ->whereRaw('LOWER(name) = ?', [mb_strtolower($this->name)])
+                ->first();
             if ($trashedMatch) {
                 $trashedMatch->restore();
                 $trashedMatch->update($payload);
@@ -456,33 +433,31 @@ class ManageMaterials extends Component
         $this->resetValidation();
     }
 
-    /**
-     * Logout sesi admin.
-     */
-    public function logout()
-    {
-        Auth::logout();
-        session()->invalidate();
-        session()->regenerateToken();
-
-        return $this->redirect('/masuk', navigate: true);
-    }
-
     public function render()
     {
-        $allMaterials = Material::query()
+        $allCategories = Material::query()
+            ->select('category')
+            ->distinct()
             ->orderBy('category')
-            ->orderBy('name')
-            ->get();
+            ->pluck('category')
+            ->all();
 
-        $materials = $this->selectedCategory === 'semua'
-            ? $allMaterials
-            : $allMaterials->where('category', $this->selectedCategory)->values();
+        $totalMaterialsCount = Material::query()->count();
+
+        $query = Material::query()
+            ->orderBy('category')
+            ->orderBy('name');
+
+        if ($this->selectedCategory !== 'semua') {
+            $query->where('category', $this->selectedCategory);
+        }
+
+        $materials = $query->paginate(50);
 
         return view('livewire.admin.manage-materials', [
             'materials' => $materials,
-            'allCategories' => $allMaterials->pluck('category')->unique()->values()->all(),
-            'totalMaterialsCount' => $allMaterials->count(),
+            'allCategories' => $allCategories,
+            'totalMaterialsCount' => $totalMaterialsCount,
         ]);
     }
 }

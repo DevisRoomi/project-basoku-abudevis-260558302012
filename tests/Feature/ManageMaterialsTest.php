@@ -464,4 +464,57 @@ class ManageMaterialsTest extends TestCase
         $this->assertEquals(165.0, (float) $beef->fresh()->price);
         $this->assertEquals(165000.0, (float) $beef->fresh()->package_price);
     }
+
+    public function test_editing_material_to_soft_deleted_name_succeeds_and_uniqueness_is_case_insensitive(): void
+    {
+        // BUG-01: Hapus bahan X (SoftDelete), lalu ubah nama bahan aktif Y menjadi nama bahan X -> tidak boleh crash SQLSTATE[23000]
+        $seledri = Material::where('slug', 'daun-seledri')->firstOrFail();
+        $seledriName = $seledri->name;
+        $seledri->delete();
+        $this->assertSoftDeleted('materials', ['id' => $seledri->id]);
+
+        $sobaso = Material::where('slug', 'pengenyal-sobaso')->firstOrFail();
+
+        Livewire::actingAs($this->admin)
+            ->test(ManageMaterials::class)
+            ->call('openEditModal', $sobaso->id)
+            ->set('name', $seledriName)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('berhasil diperbarui');
+
+        $this->assertSame($seledriName, $sobaso->fresh()->name);
+
+        // PBUG-03: Validasi unik baris aktif bersifat case-insensitive di SQLite maupun MySQL
+        $kecap = Material::where('slug', 'kecap-manis')->firstOrFail();
+        Livewire::actingAs($this->admin)
+            ->test(ManageMaterials::class)
+            ->call('openEditModal', $kecap->id)
+            ->set('name', strtolower($seledriName))
+            ->call('save')
+            ->assertHasErrors(['name']);
+
+        // PBUG-03: Menambah ulang nama bahan yang masih di arsip terhapus dengan huruf kapital berbeda tetap memulihkan baris lama
+        $saos = Material::where('slug', 'saos-bakso')->firstOrFail();
+        $saosId = $saos->id;
+        $saos->delete();
+
+        Livewire::actingAs($this->admin)
+            ->test(ManageMaterials::class)
+            ->call('openAddModal')
+            ->set('name', strtolower($saos->name))
+            ->set('category', 'tambahan')
+            ->set('selling_mode', 'satuan')
+            ->set('unit', 'Botol')
+            ->set('package_unit', 'Botol')
+            ->set('package_weight', 300)
+            ->set('package_price', '10.000')
+            ->set('price', '10.000')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $restored = Material::findOrFail($saosId);
+        $this->assertNull($restored->deleted_at);
+        $this->assertSame(strtolower($saos->name), $restored->name);
+    }
 }

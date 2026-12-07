@@ -2,9 +2,9 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Order;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -14,40 +14,7 @@ use Livewire\Component;
 #[Title('Dasbor Analitik Pengelola — BASOKU')]
 class Dashboard extends Component
 {
-    /**
-     * Pastikan pengguna memiliki peran admin pada setiap lifecycle request.
-     */
-    public function boot(): void
-    {
-        if (! Auth::check() || Auth::user()->role !== 'admin') {
-            abort(403, 'Akses khusus administrator BASOKU.');
-        }
-    }
-
-    /**
-     * Pastikan pengguna memiliki peran admin.
-     */
-    public function mount(): mixed
-    {
-        if (! Auth::check() || Auth::user()->role !== 'admin') {
-            return $this->redirect('/masuk', navigate: true);
-        }
-
-        return null;
-    }
-
-    /**
-     * Logout sesi admin dan arahkan kembali ke gerbang masuk.
-     */
-    public function logout(): mixed
-    {
-        Auth::logout();
-
-        session()->invalidate();
-        session()->regenerateToken();
-
-        return $this->redirect('/masuk', navigate: true);
-    }
+    use AuthorizesAdmin;
 
     /**
      * Render dasbor analitik menggunakan agregasi SQL sargable (tanpa full-table scan & tanpa memuat histori 6 bulan ke RAM PHP).

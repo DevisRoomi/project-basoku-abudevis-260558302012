@@ -10,6 +10,7 @@ use App\Models\User;
 use Database\Seeders\AdminUserSeeder;
 use Database\Seeders\MaterialSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -539,5 +540,154 @@ class ManageOrdersTest extends TestCase
         $csvContent = ob_get_clean();
 
         $this->assertStringContainsString($order->orderCode(), $csvContent);
+    }
+
+    public function test_legacy_raw_status_aliases_match_table_filter_and_csv_export(): void
+    {
+        // BUG-02: Simulasikan baris legacy berstatus bahasa Indonesia ('menunggu') yang masuk tanpa melewati mutator Eloquent
+        $order = Order::create([
+            'customer_name' => 'Legacy Alias Raw',
+            'customer_phone' => '081234560001',
+            'pickup_at' => now()->addDay(),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 1000,
+            'preference' => 'seimbang',
+            'grinding_fee' => 15000,
+            'total_price' => 193500,
+            'status' => 'pending',
+        ]);
+
+        DB::table('orders')
+            ->where('id', $order->id)
+            ->update(['status' => 'menunggu']);
+
+        $component = Livewire::actingAs($this->admin)
+            ->test(ManageOrders::class)
+            ->set('statusFilter', 'pending')
+            ->assertSee('Legacy Alias Raw');
+
+        $response = $component->instance()->exportCsv();
+        ob_start();
+        $response->sendContent();
+        $csvContent = ob_get_clean();
+
+        $this->assertStringContainsString('Legacy Alias Raw', $csvContent);
+    }
+
+    public function test_admin_can_search_orders_filter_by_pickup_date_and_view_daily_material_recap(): void
+    {
+        $this->seed(MaterialSeeder::class);
+        $beef = Material::where('slug', 'daging-sapi')->firstOrFail();
+        $tapioka = Material::where('slug', 'tepung-tapioka')->firstOrFail();
+
+        $todayOrder = Order::create([
+            'customer_name' => 'Pak Budi Hari Ini',
+            'customer_phone' => '6281234500001',
+            'pickup_at' => now()->setTime(8, 0),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 1000,
+            'preference' => 'seimbang',
+            'grinding_fee' => 15000,
+            'total_price' => 164000,
+            'status' => 'pending',
+        ]);
+
+        OrderItem::create([
+            'order_id' => $todayOrder->id,
+            'material_id' => $beef->id,
+            'material_name' => 'Daging Sapi',
+            'quantity' => 1000,
+            'unit' => 'gram',
+            'unit_price' => 140,
+            'subtotal' => 140000,
+        ]);
+
+        OrderItem::create([
+            'order_id' => $todayOrder->id,
+            'material_id' => $tapioka->id,
+            'material_name' => 'Tepung Tapioka (pakai 500g)',
+            'quantity' => 1,
+            'unit' => 'Pack',
+            'unit_price' => 9000,
+            'subtotal' => 9000,
+        ]);
+
+        $todayOwnMeat = Order::create([
+            'customer_name' => 'Ibu Sari Bawa Sendiri',
+            'customer_phone' => '081234500002',
+            'pickup_at' => now()->setTime(9, 0),
+            'start_type' => 'own_meat',
+            'meat_weight' => 2000,
+            'preference' => 'enak',
+            'grinding_fee' => 30000,
+            'total_price' => 48000,
+            'status' => 'processing',
+        ]);
+
+        OrderItem::create([
+            'order_id' => $todayOwnMeat->id,
+            'material_id' => $beef->id,
+            'material_name' => 'Daging Sapi',
+            'quantity' => 2000,
+            'unit' => 'gram',
+            'unit_price' => 0,
+            'subtotal' => 0,
+        ]);
+
+        OrderItem::create([
+            'order_id' => $todayOwnMeat->id,
+            'material_id' => $tapioka->id,
+            'material_name' => 'Tepung Tapioka',
+            'quantity' => 2,
+            'unit' => 'Pack',
+            'unit_price' => 9000,
+            'subtotal' => 18000,
+        ]);
+
+        $tomorrowOrder = Order::create([
+            'customer_name' => 'Mas Dimas Besok',
+            'customer_phone' => '081234500003',
+            'pickup_at' => now()->addDay()->setTime(7, 0),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 500,
+            'preference' => 'seimbang',
+            'grinding_fee' => 7500,
+            'total_price' => 88000,
+            'status' => 'pending',
+        ]);
+
+        // 1. Cari berdasarkan kode pesanan acak, nama, dan format nomor HP lokal 08 untuk data 628
+        Livewire::actingAs($this->admin)
+            ->test(ManageOrders::class)
+            ->set('search', $todayOrder->orderCode())
+            ->assertSee('Pak Budi Hari Ini')
+            ->assertDontSee('Mas Dimas Besok')
+            ->set('search', '081234500001')
+            ->assertSee('Pak Budi Hari Ini')
+            ->assertDontSee('Ibu Sari Bawa Sendiri');
+
+        // 2. Filter rentang tanggal pickup + ekspor CSV mengikuti filter aktif
+        $filtered = Livewire::actingAs($this->admin)
+            ->test(ManageOrders::class)
+            ->call('setPickupDatePreset', 'tomorrow')
+            ->assertSee('Mas Dimas Besok')
+            ->assertDontSee('Pak Budi Hari Ini');
+
+        $csvResponse = $filtered->instance()->exportCsv();
+        ob_start();
+        $csvResponse->sendContent();
+        $csvContent = ob_get_clean();
+        $this->assertStringContainsString('Mas Dimas Besok', $csvContent);
+        $this->assertStringNotContainsString('Pak Budi Hari Ini', $csvContent);
+
+        // 3. Panel Rekap Kebutuhan Bahan Harian mengagregasi pack tepung & memisahkan stok daging kios (1 kg) vs daging bawaan pembeli (2 kg)
+        Livewire::actingAs($this->admin)
+            ->test(ManageOrders::class)
+            ->call('toggleDailyRecap')
+            ->assertSee('Rekap Kebutuhan Bahan')
+            ->assertSee('2 order')
+            ->assertSee('1,00 kg')
+            ->assertSee('2,00 kg')
+            ->assertSee('3 Pack');
     }
 }
