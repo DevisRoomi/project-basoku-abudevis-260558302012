@@ -123,7 +123,7 @@ class AiConsultantTest extends TestCase
         Config::set('services.gemini.key', null);
 
         Livewire::test(AiConsultant::class)
-            ->call('askQuickPrompt', 'Berapa porsi bakso yang dihasilkan dari 1 kg daging sapi?')
+            ->call('askQuickPromptByIndex', 2)
             ->assertHasNoErrors()
             ->assertSee('Estimasi Butir & Porsi dari 1 Kg Daging Sapi')
             ->assertSee('70 – 80 butir bakso')

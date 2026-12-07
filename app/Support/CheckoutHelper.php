@@ -112,6 +112,54 @@ class CheckoutHelper
     }
 
     /**
+     * Simpan ID pesanan tamu terbaru di session browser pemesan (maks 5 order terakhir)
+     * agar pelacakan instan & penautan otomatis saat daftar/masuk tetap aman tanpa celah IDOR.
+     */
+    public static function rememberGuestOrderInSession(int $orderId): void
+    {
+        if ($orderId <= 0) {
+            return;
+        }
+
+        $ids = self::recentGuestOrderIds();
+        $ids = array_values(array_unique(array_merge([$orderId], $ids)));
+        session()->put('recent_guest_order_ids', array_slice($ids, 0, 5));
+    }
+
+    /**
+     * Ambil daftar ID pesanan tamu yang dibuat pada session browser saat ini.
+     *
+     * @return list<int>
+     */
+    public static function recentGuestOrderIds(): array
+    {
+        $raw = session()->get('recent_guest_order_ids', []);
+        if (! is_array($raw)) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map('intval', $raw), fn (int $id): bool => $id > 0));
+    }
+
+    /**
+     * Tautkan pesanan tamu milik session browser saat ini ke akun pelanggan yang baru masuk/mendaftar.
+     */
+    public static function claimRecentGuestOrdersForUser(int $userId): int
+    {
+        $ids = self::recentGuestOrderIds();
+        if ($userId <= 0 || $ids === []) {
+            return 0;
+        }
+
+        session()->forget('recent_guest_order_ids');
+
+        return Order::query()
+            ->whereIn('id', $ids)
+            ->whereNull('user_id')
+            ->update(['user_id' => $userId]);
+    }
+
+    /**
      * Hasilkan jadwal pickup bawaan yang selalu berada di dalam jam operasional kios aktif.
      */
     public static function defaultPickupTime(): string

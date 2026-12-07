@@ -3,6 +3,7 @@
 namespace App\Livewire\Auth;
 
 use App\Models\User;
+use App\Support\CheckoutHelper;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -69,6 +70,7 @@ class Register extends Component
 
         Auth::login($user);
         session()->regenerate();
+        CheckoutHelper::claimRecentGuestOrdersForUser($user->id);
 
         if (session()->has('calculator_draft')) {
             return $this->redirect('/kalkulator', navigate: true);

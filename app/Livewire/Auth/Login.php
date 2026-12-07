@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Support\CheckoutHelper;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -52,6 +53,8 @@ class Login extends Component
             if (Auth::user()->role === 'admin') {
                 return $this->redirect('/admin/dashboard', navigate: true);
             }
+
+            CheckoutHelper::claimRecentGuestOrdersForUser((int) Auth::id());
 
             if (session()->has('calculator_draft')) {
                 return $this->redirect('/kalkulator', navigate: true);

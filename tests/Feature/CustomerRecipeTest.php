@@ -6,6 +6,7 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Customer\MyRecipeLab;
 use App\Livewire\RecipeCalculator;
+use App\Models\Material;
 use App\Models\SavedRecipe;
 use App\Models\User;
 use Database\Seeders\MaterialSeeder;
@@ -304,5 +305,38 @@ class CustomerRecipeTest extends TestCase
             ->call('deleteRecipe', $pageTwoRecipe->id)
             ->assertDontSee('Belum Ada Racikan Tersimpan')
             ->assertViewHas('recipes', fn ($paginator) => $paginator->currentPage() === 1 && $paginator->count() === 12);
+    }
+
+    public function test_loading_saved_recipe_flashes_explicit_notice_when_extra_material_was_deleted_or_disabled(): void
+    {
+        $customer = User::create([
+            'name' => 'Pelanggan Notice Resep',
+            'email' => 'notice-resep@example.com',
+            'password' => bcrypt('password123'),
+        ]);
+
+        $seledri = Material::where('slug', 'daun-seledri')->firstOrFail();
+
+        $saved = SavedRecipe::create([
+            'user_id' => $customer->id,
+            'name' => 'Resep Dengan Seledri',
+            'meat_weight' => 1000,
+            'start_type' => 'start_from_zero',
+            'preference' => 'seimbang',
+            'recipe_details' => [
+                ['name' => 'Daging Sapi', 'is_meat' => true, 'weight' => 1000],
+                ['name' => 'Daun Seledri', 'material_id' => $seledri->id, 'qty' => 2, 'is_extra' => true],
+            ],
+            'estimated_total' => 198000,
+        ]);
+
+        // Admin menghapus bahan Daun Seledri setelah resep disimpan
+        $seledri->delete();
+
+        $this->actingAs($customer)
+            ->get('/kalkulator?recipe_id='.$saved->id)
+            ->assertStatus(200)
+            ->assertSee('Sebagian bahan pada racikan tersimpan ini sudah tidak tersedia atau dihapus kios')
+            ->assertSee('Daun Seledri');
     }
 }

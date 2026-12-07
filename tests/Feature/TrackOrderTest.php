@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Auth\Register;
+use App\Livewire\RecipeCalculator;
 use App\Livewire\TrackOrder;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\User;
+use Database\Seeders\MaterialSeeder;
+use Database\Seeders\RecipeFormulaSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -289,5 +293,59 @@ class TrackOrderTest extends TestCase
             ->assertSet('trackedOrderId', $completedOrder->id);
 
         $this->assertStringNotContainsString('wire:poll.15s', $completedView->html());
+    }
+
+    public function test_guest_checkout_auto_tracks_and_claims_order_on_register_within_same_session_only(): void
+    {
+        $this->seed(MaterialSeeder::class);
+        $this->seed(RecipeFormulaSeeder::class);
+
+        $pickup = now()->addDay()->setTime(8, 0)->format('Y-m-d\TH:i');
+
+        $calc = Livewire::test(RecipeCalculator::class)
+            ->call('openCheckout')
+            ->set('customerName', 'Tamu Session Klaim')
+            ->set('customerPhone', '081234567899')
+            ->set('pickupTime', $pickup)
+            ->call('processCheckout')
+            ->assertHasNoErrors();
+
+        $order = Order::where('customer_name', 'Tamu Session Klaim')->firstOrFail();
+        $this->assertNull($order->user_id);
+
+        // 1. Browser yang sama mengunjungi /lacak-pesanan?code=... langsung melihat progres pesanan tanpa mengetik ulang WA
+        $this->get('/lacak-pesanan?code='.urlencode($order->orderCode()))
+            ->assertStatus(200)
+            ->assertSee('Tamu Session Klaim');
+
+        // 2. Saat tamu mendaftar akun di browser yang sama, pesanan tamu otomatis tertaut ke akun barunya
+        Livewire::test(Register::class)
+            ->set('name', 'Tamu Jadi Member')
+            ->set('email', 'tamu-klaim@example.com')
+            ->set('password', 'password123')
+            ->set('password_confirmation', 'password123')
+            ->call('register')
+            ->assertHasNoErrors();
+
+        $registered = User::where('email', 'tamu-klaim@example.com')->firstOrFail();
+        $this->assertSame($registered->id, $order->fresh()->user_id);
+
+        // 3. Browser/session lain tanpa session ID order tetap tidak bisa auto-track hanya dari query ?code=...
+        session()->forget('recent_guest_order_ids');
+        $otherOrder = Order::create([
+            'customer_name' => 'Tamu Orang Lain',
+            'customer_phone' => '081234567888',
+            'pickup_at' => now()->addDay()->setTime(8, 0),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 500,
+            'preference' => 'seimbang',
+            'grinding_fee' => 7500,
+            'total_price' => 88000,
+            'status' => 'pending',
+        ]);
+
+        $this->get('/lacak-pesanan?code='.urlencode($otherOrder->orderCode()))
+            ->assertStatus(200)
+            ->assertDontSee('Tamu Orang Lain');
     }
 }

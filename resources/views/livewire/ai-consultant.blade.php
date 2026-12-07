@@ -227,29 +227,9 @@
                 @php
                     $role = is_array($chat) ? ($chat['role'] ?? 'assistant') : 'assistant';
                     $rawMessage = is_array($chat) && is_string($chat['message'] ?? null) ? $chat['message'] : '';
-                    $escapedHtml = e($rawMessage);
-                    $formattedHtml = preg_replace('/^#{1,3}\s+(.+)$/m', '<span class="block font-bold text-[#2D4235] mt-2 mb-0.5">$1</span>', $escapedHtml) ?? $escapedHtml;
-                    $formattedHtml = preg_replace('/^\s*[-*_]{3,}\s*$/m', '<hr class="my-2 border-[#26221E]/15">', $formattedHtml) ?? $formattedHtml;
-                    $formattedHtml = preg_replace('/^\s*[\*\-]\s+/m', '&bull; ', $formattedHtml) ?? $formattedHtml;
-                    $formattedHtml = preg_replace('/\*\*(.+?)\*\*/s', '<strong class="font-bold text-[#26221E]">$1</strong>', $formattedHtml) ?? $formattedHtml;
-                    $formattedHtml = preg_replace('/(?<!\*)\*([^*\n]+)\*(?!\*)/', '<em class="italic">$1</em>', $formattedHtml) ?? $formattedHtml;
-                    $formattedHtml = preg_replace('/`([^`]+)`/', '<code class="px-1 py-0.5 rounded bg-[#F4EFE6] text-[11px] font-mono">$1</code>', $formattedHtml) ?? $formattedHtml;
-                    // Whitelist ketat HANYA untuk tautan WhatsApp resmi kios BASOKU (anti prompt-injection nomor asing)
-                    $kioskWaDigits = \App\Support\CheckoutHelper::canonicalPhoneDigits((string) config('services.kiosk.wa_number', '6285122797969'));
-                    if ($kioskWaDigits !== '') {
-                        $quotedKioskDigits = preg_quote($kioskWaDigits, '/');
-                        $formattedHtml = preg_replace(
-                            '/\[([^\]]+)\]\((https:\/\/wa\.me\/'.$quotedKioskDigits.'(?![0-9])(?:\?text=[A-Za-z0-9%._~+\-]+)?)\)/',
-                            '<a href="$2" target="_blank" rel="noopener noreferrer" class="underline decoration-[#2D4235]/60 font-bold text-[#2D4235] hover:text-[#8B231A]">$1</a>',
-                            $formattedHtml
-                        ) ?? $formattedHtml;
-                        $formattedHtml = preg_replace(
-                            '/(?<!href=")(?<!>)(https:\/\/wa\.me\/'.$quotedKioskDigits.'(?![0-9])(?:\?text=[A-Za-z0-9%._~+\-]+)?)/',
-                            '<a href="$1" target="_blank" rel="noopener noreferrer" class="underline decoration-[#2D4235]/60 font-bold text-[#2D4235] hover:text-[#8B231A] break-all">$1</a>',
-                            $formattedHtml
-                        ) ?? $formattedHtml;
-                    }
-                    $formattedHtml = nl2br($formattedHtml);
+                    $formattedHtml = $role === 'user'
+                        ? ''
+                        : \App\Support\ChatMarkdownFormatter::toSafeHtml($rawMessage);
                 @endphp
                 @if ($role === 'user')
                     <!-- Pesan Pelanggan -->
@@ -280,7 +260,7 @@
             @endforeach
 
             <!-- Indikator Ketik (Sedang Menunggu Respon) -->
-            <div wire:loading wire:target="sendMessage, askQuickPrompt, askQuickPromptByIndex" class="flex items-start gap-2.5">
+            <div wire:loading wire:target="sendMessage, askQuickPromptByIndex" class="flex items-start gap-2.5">
                 <div class="w-6 h-6 rounded-full bg-[#2D4235] text-white flex items-center justify-center text-[10px] shrink-0 mt-0.5 animate-pulse" aria-hidden="true">
                     ✨
                 </div>

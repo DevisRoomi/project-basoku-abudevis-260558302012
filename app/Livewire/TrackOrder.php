@@ -35,6 +35,25 @@ class TrackOrder extends Component
         $code = request()->query('code');
         if (is_string($code) && trim($code) !== '') {
             $this->orderCode = trim($code);
+
+            // Auto-tampilkan pesanan secara aman jika pemesan baru saja checkout di session browser yang sama
+            $sessionOrderIds = CheckoutHelper::recentGuestOrderIds();
+            if ($sessionOrderIds !== []) {
+                $normalizedCode = strtoupper(ltrim(preg_replace('/\s+/', '', $this->orderCode) ?? '', '#'));
+                $candidateCode = str_starts_with($normalizedCode, 'BSK-') ? $normalizedCode : 'BSK-'.$normalizedCode;
+
+                $matched = Order::query()
+                    ->select(['id', 'customer_phone', 'tracking_code'])
+                    ->whereIn('id', $sessionOrderIds)
+                    ->where('tracking_code', $candidateCode)
+                    ->first();
+
+                if ($matched) {
+                    $this->trackedOrderId = $matched->id;
+                    $this->phoneNumber = (string) $matched->customer_phone;
+                    $this->verifiedPhone = $this->normalizePhone((string) $matched->customer_phone);
+                }
+            }
         }
     }
 

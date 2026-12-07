@@ -66,16 +66,6 @@ class AiConsultant extends Component
     }
 
     /**
-     * Ajukan pertanyaan cepat dari daftar tombol rekomendasi.
-     */
-    public function askQuickPrompt(string $prompt): void
-    {
-        $this->isOpen = true;
-        $this->question = $prompt;
-        $this->sendMessage();
-    }
-
-    /**
      * Kirim pertanyaan ke layanan Gemini Consultant.
      */
     public function sendMessage(?string $customText = null): void
