@@ -2,7 +2,11 @@
             <!-- ──────────────────────────────────── -->
             <!-- 7. Jasa Selepan (Penggilingan Pasar) -->
             <!-- ──────────────────────────────────── -->
-            <fieldset class="min-w-0 w-full">
+            <fieldset
+                x-data="{ pendingGrind: null }"
+                x-init="$watch('$wire.useGrinding', () => { pendingGrind = null; })"
+                class="min-w-0 w-full"
+            >
                 <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">7</span>
                     Jasa Selepan (Penggilingan Pasar)
@@ -12,7 +16,9 @@
                     <button
                         type="button"
                         wire:click="$set('useGrinding', true)"
-                        class="p-3 rounded-2xl border text-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B43] transition-all duration-200 {{ $useGrinding ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white/90 hover:border-[#26221E]/25 hover:bg-white' }}"
+                        @click="if (!@js((bool) $useGrinding)) pendingGrind = true"
+                        :class="pendingGrind === true ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : ''"
+                        class="p-3 rounded-2xl border text-center cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B43] transition-all duration-200 {{ $useGrinding ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white/90 hover:border-[#26221E]/25 hover:bg-white' }}"
                     >
                         <span class="block font-bold text-[13px] text-[#26221E]">Pakai Jasa</span>
                         <span class="block text-[11px] text-[#5A534A] mt-0.5">Digiling di mesin selepan pasar</span>
@@ -22,7 +28,9 @@
                     <button
                         type="button"
                         wire:click="$set('useGrinding', false)"
-                        class="p-3 rounded-2xl border text-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B43] transition-all duration-200 {{ !$useGrinding ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white/90 hover:border-[#26221E]/25 hover:bg-white' }}"
+                        @click="if (@js((bool) $useGrinding)) pendingGrind = false"
+                        :class="pendingGrind === false ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : ''"
+                        class="p-3 rounded-2xl border text-center cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B43] transition-all duration-200 {{ !$useGrinding ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white/90 hover:border-[#26221E]/25 hover:bg-white' }}"
                     >
                         <span class="block font-bold text-[13px] text-[#26221E]">Tanpa Jasa</span>
                         <span class="block text-[11px] text-[#5A534A] mt-0.5">Bahan utuh tanpa digiling</span>

@@ -189,7 +189,11 @@
                     'ekonomis' => ['label' => 'Ekonomis', 'dot' => 'bg-[#2D4235]', 'pill' => 'bg-[#2D4235]/10 text-[#2D4235] border-[#2D4235]/20'],
                 ];
             @endphp
-            <fieldset class="min-w-0 w-full">
+            <fieldset
+                x-data="{ pendingPref: null }"
+                x-init="$watch('$wire.preference', () => { pendingPref = null; })"
+                class="min-w-0 w-full"
+            >
                 <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
                     <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#2D4235] text-white text-[11px] font-bold">5</span>
                     Karakter Rasa &amp; Komposisi
@@ -202,12 +206,17 @@
                         <button
                             type="button"
                             wire:click="$set('preference', '{{ $presetCode }}')"
-                            class="p-4 rounded-2xl border text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B43] transition-all duration-200 flex flex-col justify-between {{ $preference === $presetCode ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white/90 hover:border-[#26221E]/25 hover:bg-white' }}"
+                            @click="if ('{{ $presetCode }}' !== @js($preference)) pendingPref = '{{ $presetCode }}'"
+                            :class="pendingPref === '{{ $presetCode }}' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : ''"
+                            class="p-4 rounded-2xl border text-left cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B43] transition-all duration-200 flex flex-col justify-between {{ $preference === $presetCode ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white/90 hover:border-[#26221E]/25 hover:bg-white' }}"
                         >
                             <div>
                                 <div class="flex items-center justify-between gap-2 mb-2">
                                     <span class="font-bold text-sm text-[#26221E]">{{ $meta['label'] }}</span>
-                                    <span class="w-2.5 h-2.5 rounded-full shrink-0 {{ $meta['dot'] }}"></span>
+                                    <span class="flex items-center gap-1.5 shrink-0">
+                                        <span x-show="pendingPref === '{{ $presetCode }}'" x-cloak class="text-[10px] font-mono font-semibold text-[#B84E26] animate-pulse">Memuat...</span>
+                                        <span class="w-2.5 h-2.5 rounded-full shrink-0 {{ $meta['dot'] }}"></span>
+                                    </span>
                                 </div>
 
                                 <div class="flex flex-wrap items-center gap-1.5 mb-2">
@@ -234,12 +243,17 @@
                     <button
                         type="button"
                         wire:click="$set('preference', 'kustom')"
-                        class="p-4 rounded-2xl border text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B43] transition-all duration-200 flex flex-col justify-between {{ $preference === 'kustom' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white/90 hover:border-[#26221E]/25 hover:bg-white' }}"
+                        @click="if ('kustom' !== @js($preference)) pendingPref = 'kustom'"
+                        :class="pendingPref === 'kustom' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : ''"
+                        class="p-4 rounded-2xl border text-left cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B43] transition-all duration-200 flex flex-col justify-between {{ $preference === 'kustom' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white/90 hover:border-[#26221E]/25 hover:bg-white' }}"
                     >
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-2">
                                 <span class="font-bold text-sm text-[#26221E]">Kustom Bebas</span>
-                                <span class="w-2.5 h-2.5 rounded-full shrink-0 bg-[#2563EB]"></span>
+                                <span class="flex items-center gap-1.5 shrink-0">
+                                    <span x-show="pendingPref === 'kustom'" x-cloak class="text-[10px] font-mono font-semibold text-[#B84E26] animate-pulse">Memuat...</span>
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0 bg-[#2563EB]"></span>
+                                </span>
                             </div>
 
                             <div class="flex flex-wrap items-center gap-1.5 mb-2">
@@ -413,7 +427,7 @@
                                     wire:loading.attr="disabled"
                                     wire:target="toggleCoreSpice('{{ $spice['slug'] }}'), resetCoreSpices"
                                     aria-pressed="{{ $isSkipped ? 'false' : 'true' }}"
-                                    class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-60 {{ $chipClasses }}"
+                                    class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all cursor-pointer active:scale-[0.98] disabled:opacity-60 {{ $chipClasses }}"
                                 >
                                     <div class="flex items-center gap-2 min-w-0">
                                         <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 {{ $isSkipped ? 'bg-[#26221E]/10 text-[#5A534A]' : ($isOutOfStock ? 'bg-amber-500 text-white' : 'bg-[#2D4235] text-white') }}" aria-hidden="true">
@@ -435,7 +449,8 @@
                                         </div>
                                     </div>
                                     <span class="text-[9.5px] font-mono font-bold uppercase px-1.5 py-0.5 rounded shrink-0 {{ $isSkipped ? 'bg-[#26221E]/8 text-[#5A534A]' : ($isOutOfStock ? 'bg-amber-200 text-amber-950' : 'bg-white/80 text-[#2D4235] border border-[#2D4235]/15') }}">
-                                        {{ $isSkipped ? 'Skip' : ($isOutOfStock ? 'Habis' : 'Pakai') }}
+                                        <span wire:loading.remove wire:target="toggleCoreSpice('{{ $spice['slug'] }}'), resetCoreSpices">{{ $isSkipped ? 'Skip' : ($isOutOfStock ? 'Habis' : 'Pakai') }}</span>
+                                        <span wire:loading wire:target="toggleCoreSpice('{{ $spice['slug'] }}'), resetCoreSpices" class="animate-pulse">···</span>
                                     </span>
                                 </button>
                             @endforeach

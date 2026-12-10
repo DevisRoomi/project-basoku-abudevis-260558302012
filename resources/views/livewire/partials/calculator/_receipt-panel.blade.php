@@ -18,11 +18,12 @@
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                             <span
-                                wire:loading.delay.short
+                                wire:loading.flex
                                 wire:target="startType,calculationMode,meatType,meatWeight,budget,flourMode,flourType,secondaryFlourType,flourBlendRatio,preference,customFlourRatio,useGrinding,setFlourMode,toggleCoreSpice,resetCoreSpices,incrementExtra,decrementExtra,removeExtra,clearExtras"
-                                class="text-[10px] font-mono text-amber-200 animate-pulse"
+                                class="items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-mono font-semibold text-amber-200"
                             >
-                                Menghitung...
+                                <span class="w-1.5 h-1.5 rounded-full bg-[#E5A93C] animate-pulse"></span>
+                                <span>Menghitung...</span>
                             </span>
                             <span class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-xs text-[#F4EFE6] shrink-0" aria-hidden="true">
                                 🧾
@@ -107,7 +108,11 @@
                 </div>
 
                 <!-- ZONA 2 (SCROLLABLE MIDDLE): Daftar Bahan & Takaran -->
-                <div class="lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1 receipt-scrollbar">
+                <div
+                    wire:loading.class="opacity-60"
+                    wire:target="startType,calculationMode,meatType,meatWeight,budget,flourMode,flourType,secondaryFlourType,flourBlendRatio,preference,customFlourRatio,useGrinding,setFlourMode,toggleCoreSpice,resetCoreSpices,incrementExtra,decrementExtra,removeExtra,clearExtras"
+                    class="lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-1 receipt-scrollbar transition-opacity"
+                >
                     @if ($budgetError)
                         <div class="rounded-2xl bg-[#8B231A]/30 border border-[#8B231A] p-4 text-sm text-[#F4EFE6] leading-relaxed">
                             <div class="flex items-start gap-3">
@@ -207,7 +212,11 @@
                 <div class="shrink-0 pt-3 mt-2 border-t border-dashed border-white/15">
                     @if (!$budgetError)
                         <!-- Dua Total Biaya Berdampingan (Kompak & Selalu Terlihat) -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3">
+                        <div
+                            wire:loading.class="opacity-60"
+                            wire:target="startType,calculationMode,meatType,meatWeight,budget,flourMode,flourType,secondaryFlourType,flourBlendRatio,preference,customFlourRatio,useGrinding,setFlourMode,toggleCoreSpice,resetCoreSpices,incrementExtra,decrementExtra,removeExtra,clearExtras"
+                            class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-3 transition-opacity"
+                        >
                             <!-- 1. Biaya Bahan Terpakai (Proporsional Riil Adonan) -->
                             <div class="rounded-2xl bg-white/5 border border-white/10 p-3 flex flex-col justify-between">
                                 <div class="flex items-center justify-between gap-1">

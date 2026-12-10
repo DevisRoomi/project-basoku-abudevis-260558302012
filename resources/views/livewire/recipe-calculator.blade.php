@@ -57,7 +57,19 @@
                                 <span class="hidden min-[420px]:inline">Uang Belanja Pasar</span>
                             </span>
                             <span class="block text-sm font-extrabold text-white tabular-nums whitespace-nowrap font-serif">
-                                {{ \Illuminate\Support\Number::currency($totalMarketCost, 'IDR', 'id', precision: 0) }}
+                                <span
+                                    wire:loading.remove
+                                    wire:target="startType,calculationMode,meatType,meatWeight,budget,flourMode,flourType,secondaryFlourType,flourBlendRatio,preference,customFlourRatio,useGrinding,setFlourMode,toggleCoreSpice,resetCoreSpices,incrementExtra,decrementExtra,removeExtra,clearExtras"
+                                >
+                                    {{ \Illuminate\Support\Number::currency($totalMarketCost, 'IDR', 'id', precision: 0) }}
+                                </span>
+                                <span
+                                    wire:loading
+                                    wire:target="startType,calculationMode,meatType,meatWeight,budget,flourMode,flourType,secondaryFlourType,flourBlendRatio,preference,customFlourRatio,useGrinding,setFlourMode,toggleCoreSpice,resetCoreSpices,incrementExtra,decrementExtra,removeExtra,clearExtras"
+                                    class="text-xs font-mono font-semibold text-amber-200 animate-pulse"
+                                >
+                                    Menghitung...
+                                </span>
                             </span>
                         </div>
                         <div class="flex items-center gap-1.5 shrink-0">
