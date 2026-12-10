@@ -76,10 +76,10 @@
         parseFromWire($wire.get(@js($model)));
         $watch('$wire.{{ $model }}', (val) => parseFromWire(val));
     "
-    class="grid grid-cols-1 sm:grid-cols-12 gap-2"
+    class="grid grid-cols-1 gap-2"
 >
     <!-- Tanggal -->
-    <div class="sm:col-span-6">
+    <div>
         <label for="{{ $id }}" class="sr-only">Tanggal pengambilan</label>
         <input
             type="date"
@@ -92,8 +92,8 @@
     </div>
 
     <!-- Jam & Menit Sesuai Jam Operasional Kios (WIB) -->
-    <div class="sm:col-span-6 flex items-center gap-1.5">
-        <div class="flex-1">
+    <div class="flex items-center gap-2">
+        <div class="flex-1 min-w-0">
             <label for="{{ $id }}-hour" class="sr-only">Jam pengambilan ({{ sprintf('%02d', $openHour) }} sampai {{ sprintf('%02d', $closeHour) }} WIB)</label>
             <select
                 id="{{ $id }}-hour"
@@ -110,7 +110,7 @@
 
         <span class="font-mono font-extrabold text-[#26221E] select-none" aria-hidden="true">:</span>
 
-        <div class="flex-1">
+        <div class="flex-1 min-w-0">
             <label for="{{ $id }}-minute" class="sr-only">Menit pengambilan (00 sampai 59)</label>
             <select
                 id="{{ $id }}-minute"
@@ -125,7 +125,7 @@
             </select>
         </div>
 
-        <span class="px-2 py-2.5 rounded-xl bg-[#EAE3D5]/80 border border-[#26221E]/10 text-[11px] font-mono font-bold text-[#2D4235] shrink-0 select-none">
+        <span class="px-2.5 py-2.5 rounded-xl bg-[#EAE3D5]/80 border border-[#26221E]/10 text-[11px] font-mono font-bold text-[#2D4235] shrink-0 select-none">
             WIB
         </span>
     </div>
