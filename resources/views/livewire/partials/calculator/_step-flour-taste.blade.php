@@ -190,8 +190,7 @@
                 ];
             @endphp
             <fieldset
-                x-data="{ pendingPref: null }"
-                x-init="$watch('$wire.preference', () => { pendingPref = null; })"
+                x-data="{ clickedPref: null }"
                 class="min-w-0 w-full"
             >
                 <legend class="text-xs font-bold text-[#26221E] uppercase tracking-wider mb-2.5 flex items-center gap-2">
@@ -206,15 +205,16 @@
                         <button
                             type="button"
                             wire:click="$set('preference', '{{ $presetCode }}')"
-                            @click="if ('{{ $presetCode }}' !== @js($preference)) pendingPref = '{{ $presetCode }}'"
-                            :class="pendingPref === '{{ $presetCode }}' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : ''"
+                            @click="clickedPref = '{{ $presetCode }}'"
                             class="p-4 rounded-2xl border text-left cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B43] transition-all duration-200 flex flex-col justify-between {{ $preference === $presetCode ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white/90 hover:border-[#26221E]/25 hover:bg-white' }}"
                         >
                             <div>
                                 <div class="flex items-center justify-between gap-2 mb-2">
                                     <span class="font-bold text-sm text-[#26221E]">{{ $meta['label'] }}</span>
                                     <span class="flex items-center gap-1.5 shrink-0">
-                                        <span x-show="pendingPref === '{{ $presetCode }}'" x-cloak class="text-[10px] font-mono font-semibold text-[#B84E26] animate-pulse">Memuat...</span>
+                                        <span wire:loading wire:target="preference">
+                                            <span x-show="clickedPref === '{{ $presetCode }}'" x-cloak class="text-[10px] font-mono font-semibold text-[#B84E26] animate-pulse">Memuat...</span>
+                                        </span>
                                         <span class="w-2.5 h-2.5 rounded-full shrink-0 {{ $meta['dot'] }}"></span>
                                     </span>
                                 </div>
@@ -243,15 +243,16 @@
                     <button
                         type="button"
                         wire:click="$set('preference', 'kustom')"
-                        @click="if ('kustom' !== @js($preference)) pendingPref = 'kustom'"
-                        :class="pendingPref === 'kustom' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : ''"
+                        @click="clickedPref = 'kustom'"
                         class="p-4 rounded-2xl border text-left cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D96B43] transition-all duration-200 flex flex-col justify-between {{ $preference === 'kustom' ? 'border-[#D96B43] bg-[#FAF7F2] ring-1 ring-[#D96B43]/30 shadow-xs' : 'border-[#26221E]/10 bg-white/90 hover:border-[#26221E]/25 hover:bg-white' }}"
                     >
                         <div>
                             <div class="flex items-center justify-between gap-2 mb-2">
                                 <span class="font-bold text-sm text-[#26221E]">Kustom Bebas</span>
                                 <span class="flex items-center gap-1.5 shrink-0">
-                                    <span x-show="pendingPref === 'kustom'" x-cloak class="text-[10px] font-mono font-semibold text-[#B84E26] animate-pulse">Memuat...</span>
+                                    <span wire:loading wire:target="preference">
+                                        <span x-show="clickedPref === 'kustom'" x-cloak class="text-[10px] font-mono font-semibold text-[#B84E26] animate-pulse">Memuat...</span>
+                                    </span>
                                     <span class="w-2.5 h-2.5 rounded-full shrink-0 bg-[#2563EB]"></span>
                                 </span>
                             </div>
