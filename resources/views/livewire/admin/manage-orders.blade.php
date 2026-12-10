@@ -424,8 +424,8 @@
                                                         default => 'bg-[#FAF6F0] text-[#161210] border-[#161210]/20'
                                                     } }}"
                                                 >
-                                                    <option value="pending" @selected($normalizedStatus === 'pending')>Menunggu</option>
-                                                    <option value="processing" @selected($normalizedStatus === 'processing')>Diproses</option>
+                                                    <option value="pending" @selected($normalizedStatus === 'pending') @disabled($normalizedStatus === 'completed')>Menunggu</option>
+                                                    <option value="processing" @selected($normalizedStatus === 'processing') @disabled($normalizedStatus === 'completed')>Diproses</option>
                                                     <option value="completed" @selected($normalizedStatus === 'completed')>Selesai</option>
                                                     <option value="cancelled" @selected($normalizedStatus === 'cancelled')>Dibatalkan</option>
                                                 </select>

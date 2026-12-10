@@ -167,6 +167,14 @@ class ManageOrders extends Component
                 return ['outcome' => 'noop'];
             }
 
+            if ($currentStatus === 'completed' && in_array($newStatus, ['pending', 'processing'], true)) {
+                return [
+                    'outcome' => 'locked_completed',
+                    'code' => $orderCode,
+                    'customer_name' => $order->customer_name,
+                ];
+            }
+
             $order->status = $newStatus;
             if ($newStatus === 'cancelled') {
                 $order->cancelled_by = $order->cancelled_by ?? 'admin';
@@ -186,6 +194,12 @@ class ManageOrders extends Component
 
         if ($result['outcome'] === 'locked_by_customer') {
             session()->flash('error', "Pesanan {$result['code']} ({$result['customer_name']}) telah dibatalkan oleh pembeli sehingga statusnya terkunci permanen dan tidak dapat diubah kembali.");
+
+            return;
+        }
+
+        if ($result['outcome'] === 'locked_completed') {
+            session()->flash('error', "Pesanan {$result['code']} ({$result['customer_name']}) sudah berstatus Selesai sehingga tidak dapat dikembalikan ke Menunggu atau Diproses.");
 
             return;
         }
@@ -428,27 +442,18 @@ class ManageOrders extends Component
     }
 
     /**
-     * Agregasi kebutuhan bahan operasional harian dari pesanan antrean aktif (pending + processing).
+     * Siapkan query dasar pesanan aktif (pending + processing) beserta label periode rekap.
      *
-     * @return array{
-     *     label: string,
-     *     orders_count: int,
-     *     grinding_orders_count: int,
-     *     kiosk_meat_grams: float,
-     *     own_meat_grams: float,
-     *     items: list<array{name: string, category: string, unit: string, total_quantity: float, total_subtotal: float}>
-     * }
+     * @return array{0: \Illuminate\Database\Eloquent\Builder<\App\Models\Order>, 1: string}
      */
-    protected function buildDailyMaterialRecap(): array
+    protected function buildDailyRecapScope(): array
     {
         $activeStatuses = array_values(array_unique(array_merge(
             Order::aliasesFor('pending'),
             Order::aliasesFor('processing'),
         )));
 
-        $query = Order::query()
-            ->with('orderItems')
-            ->whereIn('status', $activeStatuses);
+        $query = Order::query()->whereIn('status', $activeStatuses);
 
         $fromDate = $this->parseFilterDate($this->pickupDateFrom);
         $toDate = $this->parseFilterDate($this->pickupDateTo);
@@ -471,7 +476,52 @@ class ManageOrders extends Component
             $label = 'Hari Ini ('.$target->format('d M Y').')';
         }
 
-        $orders = $query->get();
+        return [$query, $label];
+    }
+
+    /**
+     * Ringkasan ringan (COUNT-only) saat panel Rekap Bahan tertutup agar polling 15s tidak memuat seluruh item & bahan.
+     *
+     * @return array{
+     *     label: string,
+     *     orders_count: int,
+     *     grinding_orders_count: int,
+     *     kiosk_meat_grams: float,
+     *     own_meat_grams: float,
+     *     items: list<array{name: string, category: string, unit: string, total_quantity: float, total_subtotal: float}>
+     * }
+     */
+    protected function buildDailyMaterialRecapSummaryOnly(): array
+    {
+        [$query, $label] = $this->buildDailyRecapScope();
+
+        return [
+            'label' => $label,
+            'orders_count' => $query->count(),
+            'grinding_orders_count' => 0,
+            'kiosk_meat_grams' => 0.0,
+            'own_meat_grams' => 0.0,
+            'items' => [],
+        ];
+    }
+
+    /**
+     * Agregasi kebutuhan bahan operasional harian dari pesanan antrean aktif (pending + processing).
+     *
+     * @return array{
+     *     label: string,
+     *     orders_count: int,
+     *     grinding_orders_count: int,
+     *     kiosk_meat_grams: float,
+     *     own_meat_grams: float,
+     *     items: list<array{name: string, category: string, unit: string, total_quantity: float, total_subtotal: float}>
+     * }
+     */
+    protected function buildDailyMaterialRecap(): array
+    {
+        [$query, $label] = $this->buildDailyRecapScope();
+
+        $orders = $query->with('orderItems')->get();
         $materialsById = Material::withTrashed()->get()->keyBy('id');
 
         $grindingOrdersCount = 0;
@@ -632,7 +682,9 @@ class ManageOrders extends Component
             'counts' => $counts,
             'selectedOrder' => $selectedOrder,
             'hasActiveFilters' => $hasActiveFilters,
-            'dailyRecap' => $this->buildDailyMaterialRecap(),
+            'dailyRecap' => $this->showDailyRecap
+                ? $this->buildDailyMaterialRecap()
+                : $this->buildDailyMaterialRecapSummaryOnly(),
         ]);
     }
 }

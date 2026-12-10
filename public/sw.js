@@ -1,6 +1,8 @@
-// Service Worker Minimalis BASOKU — Static Asset Cache Only (Aman untuk Sesi Login)
-const CACHE_NAME = 'basoku-static-v7';
+// Service Worker Minimalis BASOKU — Static Asset Cache + Offline Fallback (Aman untuk Sesi Login)
+const CACHE_NAME = 'basoku-static-v8';
+const OFFLINE_URL = '/offline.html';
 const ASSETS_TO_CACHE = [
+  OFFLINE_URL,
   '/manifest.json',
   '/favicon.svg',
   '/images/icon-192.png',
@@ -63,9 +65,27 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Hanya cache aset statis publik agar halaman HTML terautentikasi tidak pernah tersimpan di CacheStorage
+// Halaman navigasi selalu network-first tanpa menyimpan HTML login ke CacheStorage,
+// namun tetap menyediakan fallback statis /offline.html saat internet mati total.
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+
+  if (event.request.mode === 'navigate' && event.request.method === 'GET' && url.origin === self.location.origin) {
+    event.respondWith(
+      fetch(event.request).catch(async () => {
+        const offlinePage = await caches.match(OFFLINE_URL);
+        if (offlinePage) {
+          return offlinePage;
+        }
+        return new Response('Anda sedang offline. Silakan periksa koneksi internet Anda lalu muat ulang.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      })
+    );
+    return;
+  }
+
   if (!isCacheableStaticRequest(event.request, url)) {
     return;
   }
@@ -81,6 +101,12 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) {
+          return cached;
+        }
+        return new Response('', { status: 504, statusText: 'Offline' });
+      })
   );
 });

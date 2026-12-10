@@ -690,4 +690,55 @@ class ManageOrdersTest extends TestCase
             ->assertSee('2,00 kg')
             ->assertSee('3 Pack');
     }
+
+    public function test_completed_order_cannot_revert_to_pending_or_processing_and_closed_recap_skips_heavy_queries(): void
+    {
+        $completed = Order::create([
+            'customer_name' => 'Pak Slamet Selesai',
+            'customer_phone' => '081234560099',
+            'pickup_at' => now()->setTime(8, 0),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 1000,
+            'preference' => 'seimbang',
+            'grinding_fee' => 15000,
+            'total_price' => 165000,
+            'status' => 'completed',
+        ]);
+
+        Order::create([
+            'customer_name' => 'Bu Ani Menunggu',
+            'customer_phone' => '081234560098',
+            'pickup_at' => now()->setTime(9, 0),
+            'start_type' => 'start_from_zero',
+            'meat_weight' => 500,
+            'preference' => 'seimbang',
+            'grinding_fee' => 7500,
+            'total_price' => 88000,
+            'status' => 'pending',
+        ]);
+
+        // 1. Ketika panel rekap tertutup (kondisi default polling 15s), badge count tetap tampil namun tidak query order_items / materials
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        $component = Livewire::actingAs($this->admin)
+            ->test(ManageOrders::class)
+            ->assertSet('showDailyRecap', false)
+            ->assertViewHas('dailyRecap', fn (array $recap) => $recap['orders_count'] === 1 && $recap['items'] === []);
+
+        $queries = collect(DB::getQueryLog())->pluck('query')->implode("\n");
+        DB::disableQueryLog();
+
+        $this->assertStringNotContainsString('order_items', $queries);
+        $this->assertStringNotContainsString('from "materials"', $queries);
+
+        // 2. Pesanan berstatus completed tidak bisa dibalik ke pending atau processing (mencegah tombol batal pembeli aktif lagi)
+        $component->call('updateStatus', $completed->id, 'pending')
+            ->assertSee('sudah berstatus Selesai');
+        $this->assertSame('completed', $completed->fresh()->status);
+
+        $component->call('updateStatus', $completed->id, 'processing')
+            ->assertSee('sudah berstatus Selesai');
+        $this->assertSame('completed', $completed->fresh()->status);
+    }
 }

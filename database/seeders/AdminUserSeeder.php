@@ -16,8 +16,8 @@ class AdminUserSeeder extends Seeder
         $email = strtolower(trim((string) env('ADMIN_EMAIL', 'admin@basoku.com')));
         $password = env('ADMIN_PASSWORD');
 
-        if (app()->isProduction() && empty($password)) {
-            $this->command?->warn('ADMIN_PASSWORD tidak disetel di produksi. AdminUserSeeder dilewati demi keamanan.');
+        if (! app()->environment(['local', 'testing']) && empty($password)) {
+            $this->command?->warn('ADMIN_PASSWORD tidak disetel di environment non-lokal. AdminUserSeeder dilewati demi keamanan.');
 
             return;
         }

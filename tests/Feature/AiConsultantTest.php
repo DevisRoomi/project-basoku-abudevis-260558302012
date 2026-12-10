@@ -424,4 +424,30 @@ class AiConsultantTest extends TestCase
         $this->assertStringContainsString('Rasio Tepung', $reply);
         $this->assertStringNotContainsString('tidak tersimpan otomatis ke database', $reply);
     }
+
+    public function test_gemini_circuit_breaker_opens_after_consecutive_failures_and_skips_http_calls(): void
+    {
+        Config::set('services.gemini.key', 'test-dummy-api-key');
+        \Illuminate\Support\Facades\Cache::forget(GeminiConsultantService::CIRCUIT_FAILURE_KEY);
+        \Illuminate\Support\Facades\Cache::forget(GeminiConsultantService::CIRCUIT_OPEN_UNTIL_KEY);
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response(['error' => 'Service Unavailable'], 503),
+        ]);
+
+        $service = new GeminiConsultantService;
+
+        // 3 kegagalan berturut-turut membuka circuit breaker
+        for ($i = 1; $i <= GeminiConsultantService::CIRCUIT_FAILURE_THRESHOLD; $i++) {
+            $reply = $service->ask('Berapa takaran es batu yang ideal saat giling daging?');
+            $this->assertStringContainsString('Takaran Es Batu', $reply);
+        }
+
+        $this->assertCount(GeminiConsultantService::CIRCUIT_FAILURE_THRESHOLD, Http::recorded());
+
+        // Permintaan ke-4 selama cooldown langsung memakai fallback lokal tanpa menembak HTTP keluar
+        $fastFallback = $service->ask('Berapa takaran es batu yang ideal saat giling daging?');
+        $this->assertStringContainsString('Takaran Es Batu', $fastFallback);
+        $this->assertCount(GeminiConsultantService::CIRCUIT_FAILURE_THRESHOLD, Http::recorded());
+    }
 }

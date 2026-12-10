@@ -5,11 +5,19 @@ namespace App\Services;
 use App\Models\Material;
 use App\Models\RecipeFormula;
 use App\Support\CheckoutHelper;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class GeminiConsultantService
 {
+    public const CIRCUIT_FAILURE_KEY = 'basoku.gemini.circuit_failures';
+
+    public const CIRCUIT_OPEN_UNTIL_KEY = 'basoku.gemini.circuit_open_until';
+
+    public const CIRCUIT_FAILURE_THRESHOLD = 3;
+
+    public const CIRCUIT_COOLDOWN_SECONDS = 90;
     /**
      * Kirim pertanyaan konsultasi adonan bakso ke Google Gemini API,
      * dengan proteksi Graceful Degradation (Anti-Crash) ke fallback lokal cerdas.
@@ -23,6 +31,13 @@ class GeminiConsultantService
         // Jika API Key belum disetel di .env, langsung berikan panduan lokal cerdas
         if (empty($apiKey)) {
             Log::info('Gemini API Key tidak disetel. Menggunakan panduan cerdas lokal BASOKU.');
+
+            return $this->getLocalFallback($question);
+        }
+
+        // Circuit breaker: jika Gemini baru gagal berturut-turut, segera gunakan fallback lokal (<5ms) agar worker PHP tidak tertahan
+        if ($this->isCircuitOpen()) {
+            Log::warning('Gemini circuit breaker sedang terbuka; langsung memakai panduan cerdas lokal BASOKU.');
 
             return $this->getLocalFallback($question);
         }
@@ -77,10 +92,13 @@ class GeminiConsultantService
 
                 $reply = implode("\n", $textParts);
                 if ($reply !== '') {
+                    $this->resetCircuitBreaker();
+
                     return $reply;
                 }
             }
 
+            $this->recordCircuitFailure();
             Log::warning('Gemini API merespon non-200 atau kosong.', [
                 'status' => $response->status(),
                 'body' => mb_substr((string) $response->body(), 0, 500),
@@ -88,12 +106,56 @@ class GeminiConsultantService
 
             return $this->getLocalFallback($question);
         } catch (\Throwable $e) {
+            $this->recordCircuitFailure();
             $sanitizedMessage = (string) preg_replace('/([?&]key=)[^&\s]+/i', '$1[REDACTED]', $e->getMessage());
             Log::error('Gemini API Error: '.$sanitizedMessage, [
                 'exception' => get_class($e),
             ]);
 
             return $this->getLocalFallback($question);
+        }
+    }
+
+    protected function isCircuitOpen(): bool
+    {
+        try {
+            $openUntil = (int) Cache::get(self::CIRCUIT_OPEN_UNTIL_KEY, 0);
+
+            return $openUntil > time();
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    protected function recordCircuitFailure(): void
+    {
+        try {
+            $failures = ((int) Cache::get(self::CIRCUIT_FAILURE_KEY, 0)) + 1;
+            Cache::put(self::CIRCUIT_FAILURE_KEY, $failures, now()->addSeconds(self::CIRCUIT_COOLDOWN_SECONDS * 2));
+
+            if ($failures >= self::CIRCUIT_FAILURE_THRESHOLD) {
+                Cache::put(
+                    self::CIRCUIT_OPEN_UNTIL_KEY,
+                    time() + self::CIRCUIT_COOLDOWN_SECONDS,
+                    now()->addSeconds(self::CIRCUIT_COOLDOWN_SECONDS)
+                );
+                Log::warning('Gemini circuit breaker OPEN setelah kegagalan berturut-turut.', [
+                    'failures' => $failures,
+                    'cooldown_seconds' => self::CIRCUIT_COOLDOWN_SECONDS,
+                ]);
+            }
+        } catch (\Throwable) {
+            // Abaikan error cache agar fallback lokal tetap berjalan
+        }
+    }
+
+    protected function resetCircuitBreaker(): void
+    {
+        try {
+            Cache::forget(self::CIRCUIT_FAILURE_KEY);
+            Cache::forget(self::CIRCUIT_OPEN_UNTIL_KEY);
+        } catch (\Throwable) {
+            // Abaikan error cache
         }
     }
 
