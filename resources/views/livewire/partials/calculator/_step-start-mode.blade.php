@@ -313,7 +313,7 @@
                                 min="500"
                                 max="5000"
                                 step="50"
-                                wire:model.live.debounce.150ms="meatWeight"
+                                wire:model.live.debounce.350ms="meatWeight"
                                 x-model="weight"
                                 @input="onSlide($event.target.value)"
                                 class="w-full h-2 bg-[#E8ECE4] rounded-lg appearance-none cursor-pointer accent-[#D96B43] focus:outline-none"

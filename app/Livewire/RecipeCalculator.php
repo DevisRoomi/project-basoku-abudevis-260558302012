@@ -12,9 +12,11 @@ use App\Support\CheckoutHelper;
 use App\Support\WhatsAppOrderFormatter;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -136,9 +138,16 @@ class RecipeCalculator extends Component
     #[Locked]
     public ?string $confirmedTrackUrl = null;
 
-    /** Total pasar yang dilihat pembeli saat modal checkout dibuka (deteksi perubahan harga admin di tengah checkout) */
+    /** Total pasar & berat daging yang dilihat pembeli saat modal checkout dibuka (deteksi perubahan harga/berat di tengah checkout) */
     #[Locked]
     public ?float $checkoutQuotedTotal = null;
+
+    #[Locked]
+    public ?int $checkoutQuotedMeatWeight = null;
+
+    /** Kunci idempotensi per sesi modal checkout (anti pesanan ganda pada klik cepat / retry jaringan) */
+    #[Locked]
+    public ?string $checkoutIdempotencyKey = null;
 
     /** State modal simpan racikan ke laboratorium saya */
     public bool $showSaveModal = false;
@@ -793,7 +802,12 @@ class RecipeCalculator extends Component
             }
             $this->resetConfirmedOrder();
             $this->resetErrorBag();
+            $service = $this->calculationService();
             $this->checkoutQuotedTotal = $this->totalMarketCost;
+            $this->checkoutQuotedMeatWeight = $this->startType === 'ingredients_only'
+                ? 0
+                : max(500, min(50000, (int) round($service->parseNumericInput($this->meatWeight, 500.0))));
+            $this->checkoutIdempotencyKey = (string) Str::uuid();
             $this->showCheckoutModal = true;
         }
     }
@@ -805,6 +819,8 @@ class RecipeCalculator extends Component
     {
         $this->showCheckoutModal = false;
         $this->checkoutQuotedTotal = null;
+        $this->checkoutQuotedMeatWeight = null;
+        $this->checkoutIdempotencyKey = null;
         $this->resetConfirmedOrder();
         $this->resetErrorBag();
     }
@@ -829,6 +845,50 @@ class RecipeCalculator extends Component
         if ($this->confirmedOrderCode !== null) {
             return;
         }
+
+        $idempotencyKey = is_string($this->checkoutIdempotencyKey) ? trim($this->checkoutIdempotencyKey) : '';
+        $lock = null;
+
+        if ($idempotencyKey !== '') {
+            try {
+                $lock = Cache::lock("basoku.checkout.lock.{$idempotencyKey}", 15);
+                if (! $lock->get()) {
+                    $this->addError('calculation', 'Pesanan Anda sedang diproses. Mohon tunggu sebentar tanpa menekan tombol ulang.');
+
+                    return;
+                }
+
+                $doneCacheKey = "basoku.checkout.done.{$idempotencyKey}";
+                $existingConfirmation = Cache::get($doneCacheKey);
+                if (is_array($existingConfirmation) && ! empty($existingConfirmation['code'])) {
+                    $this->confirmedOrderCode = (string) $existingConfirmation['code'];
+                    $this->confirmedOrderTotal = (float) ($existingConfirmation['total'] ?? 0.0);
+                    $this->confirmedPickupLabel = isset($existingConfirmation['pickup_label']) ? (string) $existingConfirmation['pickup_label'] : null;
+                    $this->confirmedWaUrl = isset($existingConfirmation['wa_url']) ? (string) $existingConfirmation['wa_url'] : null;
+                    $this->confirmedTrackUrl = isset($existingConfirmation['track_url']) ? (string) $existingConfirmation['track_url'] : null;
+                    $this->showCheckoutModal = true;
+                    $lock->release();
+
+                    return;
+                }
+            } catch (\Throwable) {
+                $lock = null;
+            }
+        }
+
+        try {
+            $this->executeCheckoutSubmission($idempotencyKey);
+        } finally {
+            try {
+                $lock?->release();
+            } catch (\Throwable) {
+                // Abaikan error pelepasan lock agar respon tetap bersih
+            }
+        }
+    }
+
+    protected function executeCheckoutSubmission(string $idempotencyKey): void
+    {
 
         $throttleKey = 'checkout|'.request()->ip();
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
@@ -886,21 +946,28 @@ class RecipeCalculator extends Component
             return;
         }
 
-        // Konfirmasi ulang ke pembeli jika admin baru saja mengubah harga bahan saat modal checkout terbuka
-        if ($this->checkoutQuotedTotal !== null && abs($this->totalMarketCost - $this->checkoutQuotedTotal) >= 1.0) {
+        $service = $this->calculationService();
+        $effectiveWeight = $this->startType === 'ingredients_only'
+            ? 0
+            : max(500, min(50000, (int) round($service->parseNumericInput($this->meatWeight, 500.0))));
+
+        // Konfirmasi ulang ke pembeli jika admin baru saja mengubah harga bahan atau berat daging mode Anggaran ikut berubah
+        $priceChanged = $this->checkoutQuotedTotal !== null && abs($this->totalMarketCost - $this->checkoutQuotedTotal) >= 1.0;
+        $weightChanged = $this->checkoutQuotedMeatWeight !== null && $effectiveWeight !== $this->checkoutQuotedMeatWeight;
+        if ($priceChanged || $weightChanged) {
             $this->checkoutQuotedTotal = $this->totalMarketCost;
+            $this->checkoutQuotedMeatWeight = $effectiveWeight;
+            $detail = $weightChanged
+                ? 'Rincian racikan baru saja berubah akibat pembaruan harga kios (berat daging menjadi '.number_format($effectiveWeight, 0, ',', '.').'g, total Rp '.number_format($this->totalMarketCost, 0, ',', '.').').'
+                : 'Harga bahan di kios baru saja diperbarui menjadi Rp '.number_format($this->totalMarketCost, 0, ',', '.').'.';
             $this->addError(
                 'calculation',
-                'Harga bahan di kios baru saja diperbarui menjadi Rp '.number_format($this->totalMarketCost, 0, ',', '.').'. Silakan periksa ulang total terbaru lalu tekan tombol simpan sekali lagi.'
+                $detail.' Silakan periksa ulang rincian terbaru lalu tekan tombol simpan sekali lagi.'
             );
 
             return;
         }
 
-        $service = $this->calculationService();
-        $effectiveWeight = $this->startType === 'ingredients_only'
-            ? 0
-            : max(500, min(50000, (int) round($service->parseNumericInput($this->meatWeight, 500.0))));
         $grindingRate = (float) config('services.kiosk.grinding_fee_per_kg', 15000.0);
         $grindingFee = $this->useGrinding ? round(($effectiveWeight / 1000.0) * $grindingRate, 2) : 0.0;
         $totalPrice = (float) $this->totalMarketCost;
@@ -1013,6 +1080,20 @@ class RecipeCalculator extends Component
         $this->confirmedWaUrl = $waUrl;
         $this->confirmedTrackUrl = CheckoutHelper::trackOrderUrl($order);
         $this->showCheckoutModal = true;
+
+        if ($idempotencyKey !== '') {
+            try {
+                Cache::put("basoku.checkout.done.{$idempotencyKey}", [
+                    'code' => $this->confirmedOrderCode,
+                    'total' => $this->confirmedOrderTotal,
+                    'pickup_label' => $this->confirmedPickupLabel,
+                    'wa_url' => $this->confirmedWaUrl,
+                    'track_url' => $this->confirmedTrackUrl,
+                ], now()->addMinutes(10));
+            } catch (\Throwable) {
+                // Abaikan error cache penanda selesai
+            }
+        }
     }
 
     /**

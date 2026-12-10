@@ -318,7 +318,7 @@
                                 type="range"
                                 id="custom-flour-slider"
                                 aria-label="Geser rasio tepung kustom dari 10% sampai 450%"
-                                wire:model.live.debounce.150ms="customFlourRatio"
+                                wire:model.live.debounce.350ms="customFlourRatio"
                                 min="10"
                                 max="450"
                                 step="5"

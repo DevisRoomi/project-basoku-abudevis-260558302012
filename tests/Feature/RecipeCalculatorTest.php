@@ -1274,4 +1274,77 @@ class RecipeCalculatorTest extends TestCase
 
         $this->assertSame(1, Order::where('customer_name', 'Pak Hendra')->count());
     }
+
+    public function test_budget_mode_checkout_requires_reconfirmation_when_meat_weight_shrinks(): void
+    {
+        $pickupDate = now()->addDay()->setTime(8, 0)->format('Y-m-d\TH:i');
+        $beef = Material::where('slug', 'daging-sapi')->firstOrFail();
+
+        $component = Livewire::test(RecipeCalculator::class)
+            ->set('calculationMode', 'budget')
+            ->set('budget', 250000)
+            ->call('openCheckout')
+            ->set('customerName', 'Bu Ningsih Budget')
+            ->set('customerPhone', '081234567891')
+            ->set('pickupTime', $pickupDate);
+
+        $quotedWeight = (int) $component->get('checkoutQuotedMeatWeight');
+        $this->assertGreaterThan(500, $quotedWeight);
+
+        // Admin menaikkan harga Daging Sapi saat modal terbuka -> dalam mode Anggaran berat daging menyusut
+        $beef->update(['price' => 190.00, 'package_price' => 190000.00]);
+
+        $component->call('processCheckout')
+            ->assertHasErrors(['calculation'])
+            ->assertSet('confirmedOrderCode', null);
+
+        $newWeight = (int) $component->get('checkoutQuotedMeatWeight');
+        $this->assertLessThan($quotedWeight, $newWeight);
+        $this->assertSame(0, Order::where('customer_name', 'Bu Ningsih Budget')->count());
+
+        // Klik simpan kedua setelah melihat berat daging terbaru berhasil menyimpan 1 pesanan
+        $component->call('processCheckout')
+            ->assertHasNoErrors();
+
+        $order = Order::where('customer_name', 'Bu Ningsih Budget')->firstOrFail();
+        $this->assertSame($newWeight, (int) $order->meat_weight);
+    }
+
+    public function test_checkout_idempotency_key_blocks_concurrent_lock_and_duplicate_retry(): void
+    {
+        $pickupDate = now()->addDay()->setTime(8, 0)->format('Y-m-d\TH:i');
+
+        $component = Livewire::test(RecipeCalculator::class)
+            ->call('openCheckout')
+            ->set('customerName', 'Pak Dedi Idempoten')
+            ->set('customerPhone', '081234567892')
+            ->set('pickupTime', $pickupDate);
+
+        $idempotencyKey = (string) $component->get('checkoutIdempotencyKey');
+        $this->assertNotSame('', $idempotencyKey);
+
+        // 1. Jika permintaan paralel sedang memegang lock untuk kunci yang sama, klik kedua ditahan (0 pesanan ganda)
+        $activeLock = \Illuminate\Support\Facades\Cache::lock("basoku.checkout.lock.{$idempotencyKey}", 15);
+        $this->assertTrue($activeLock->get());
+        try {
+            $component->call('processCheckout')
+                ->assertHasErrors(['calculation'])
+                ->assertSet('confirmedOrderCode', null);
+            $this->assertSame(0, Order::where('customer_name', 'Pak Dedi Idempoten')->count());
+        } finally {
+            $activeLock->release();
+        }
+
+        // 2. Setelah lock bebas, simpan pertama berhasil membuat tepat 1 pesanan
+        $component->call('processCheckout')
+            ->assertHasNoErrors();
+        $firstCode = (string) $component->get('confirmedOrderCode');
+        $this->assertNotSame('', $firstCode);
+        $this->assertSame(1, Order::where('customer_name', 'Pak Dedi Idempoten')->count());
+
+        // 3. Simulasi retry jaringan dengan kunci idempotensi yang sudah selesai tetap mengembalikan kode yang sama (tetap 1 pesanan)
+        $donePayload = \Illuminate\Support\Facades\Cache::get("basoku.checkout.done.{$idempotencyKey}");
+        $this->assertIsArray($donePayload);
+        $this->assertSame($firstCode, $donePayload['code'] ?? null);
+    }
 }
