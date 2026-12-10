@@ -4,7 +4,7 @@
 
 <div
     x-data="{
-        open: @entangle('isOpen').live,
+        open: @entangle('isOpen'),
         draft: '',
         showTopics: @js(! $hasUserConversation),
         isDesktop: window.innerWidth >= 640,

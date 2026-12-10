@@ -395,7 +395,7 @@
                                         </div>
                                     @else
                                         <div class="inline-flex flex-col items-center gap-1">
-                                            <div class="relative inline-block text-left">
+                                            <div class="inline-block text-left">
                                                 <select
                                                     id="order-status-{{ $order->id }}"
                                                     name="order_status_{{ $order->id }}"
@@ -416,7 +416,7 @@
                                                     wire:loading.attr="disabled"
                                                     wire:target="updateStatus"
                                                     aria-label="Ubah status pesanan {{ $order->orderCode() }}"
-                                                    class="text-xs font-bold rounded-xl py-1.5 pl-3 pr-8 border cursor-pointer focus:outline-none transition-colors appearance-none disabled:opacity-50 {{ match($normalizedStatus) {
+                                                    class="text-xs font-bold rounded-xl py-1.5 px-3 border cursor-pointer focus:outline-none transition-colors disabled:opacity-50 {{ match($normalizedStatus) {
                                                         'pending' => 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100',
                                                         'processing' => 'bg-blue-50 text-blue-900 border-blue-300 hover:bg-blue-100',
                                                         'completed' => 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100',
@@ -429,9 +429,6 @@
                                                     <option value="completed" @selected($normalizedStatus === 'completed')>Selesai</option>
                                                     <option value="cancelled" @selected($normalizedStatus === 'cancelled')>Dibatalkan</option>
                                                 </select>
-                                                <svg class="w-3.5 h-3.5 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-current opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-                                                </svg>
                                             </div>
                                             @if ($isCancelledByAdmin)
                                                 <span class="text-[10px] font-semibold text-rose-700/80">Oleh Kios</span>
@@ -703,20 +700,20 @@
                                 <button
                                     type="button"
                                     wire:click="updateStatus({{ $selectedOrder->id }}, 'pending')"
-                                    @if ($selectedNormalizedStatus === 'completed') wire:confirm="Pesanan {{ $selectedCode }} sudah berstatus Selesai. Yakin ingin mengembalikannya ke Menunggu?" @endif
+                                    @disabled($selectedNormalizedStatus === 'completed')
                                     wire:loading.attr="disabled"
                                     wire:target="updateStatus"
-                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 {{ $selectedNormalizedStatus === 'pending' ? 'bg-amber-700 text-white font-bold' : 'bg-white text-amber-900 border border-amber-300 hover:bg-amber-50' }}"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed {{ $selectedNormalizedStatus === 'pending' ? 'bg-amber-700 text-white font-bold' : 'bg-white text-amber-900 border border-amber-300 hover:bg-amber-50' }}"
                                 >
                                     Menunggu
                                 </button>
                                 <button
                                     type="button"
                                     wire:click="updateStatus({{ $selectedOrder->id }}, 'processing')"
-                                    @if ($selectedNormalizedStatus === 'completed') wire:confirm="Pesanan {{ $selectedCode }} sudah berstatus Selesai. Yakin ingin mengubahnya kembali ke Diproses?" @endif
+                                    @disabled($selectedNormalizedStatus === 'completed')
                                     wire:loading.attr="disabled"
                                     wire:target="updateStatus"
-                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 {{ $selectedNormalizedStatus === 'processing' ? 'bg-blue-700 text-white font-bold' : 'bg-white text-blue-900 border border-blue-300 hover:bg-blue-50' }}"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed {{ $selectedNormalizedStatus === 'processing' ? 'bg-blue-700 text-white font-bold' : 'bg-white text-blue-900 border border-blue-300 hover:bg-blue-50' }}"
                                 >
                                     Diproses
                                 </button>
