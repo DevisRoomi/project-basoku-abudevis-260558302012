@@ -96,7 +96,6 @@ class MyOrders extends Component
         $userId = Auth::id();
 
         $query = Order::query()
-            ->with('orderItems')
             ->where('user_id', $userId);
 
         if ($this->statusFilter !== 'all') {
@@ -107,6 +106,10 @@ class MyOrders extends Component
         if ($orders->currentPage() > $orders->lastPage() && $orders->lastPage() >= 1) {
             $this->setPage($orders->lastPage());
             $orders = (clone $query)->latest()->paginate(8, ['*'], 'page', $orders->lastPage());
+        }
+
+        if ($this->selectedOrderId !== null) {
+            $orders->getCollection()->firstWhere('id', $this->selectedOrderId)?->load('orderItems');
         }
 
         $rawStatusCounts = Order::query()

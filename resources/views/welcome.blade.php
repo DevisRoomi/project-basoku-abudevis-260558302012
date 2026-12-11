@@ -1,4 +1,4 @@
-<x-layouts.app title="BASOKU — Spesialis Bahan Baku & Selepan Bakso Pasar Terpercaya">
+<x-layouts.app title="BASOKU — Spesialis Bahan Baku & Selepan Bakso Pasar Terpercaya" :preloadHeroPoster="true">
     <!-- 1. Top Running Marquee & Soft Oatmeal Sticky Navbar -->
     <x-navbar />
 

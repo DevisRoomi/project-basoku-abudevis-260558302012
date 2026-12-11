@@ -403,11 +403,15 @@
                                                     x-on:change="
                                                         const nextVal = $event.target.value;
                                                         const prevVal = '{{ $normalizedStatus }}';
-                                                        if (nextVal === 'cancelled' && !confirm('Batalkan pesanan {{ $order->orderCode() }} ini?')) {
+                                                        if (prevVal === 'completed' && nextVal === 'cancelled') {
+                                                            if (!confirm('Pesanan {{ $order->orderCode() }} sudah berstatus Selesai. Yakin ingin membatalkannya?')) {
+                                                                $event.target.value = prevVal;
+                                                                return;
+                                                            }
+                                                        } else if (nextVal === 'cancelled' && !confirm('Batalkan pesanan {{ $order->orderCode() }} ini?')) {
                                                             $event.target.value = prevVal;
                                                             return;
-                                                        }
-                                                        if (prevVal === 'completed' && nextVal !== 'completed' && !confirm('Pesanan {{ $order->orderCode() }} sudah berstatus Selesai. Yakin ubah statusnya?')) {
+                                                        } else if (prevVal === 'completed' && nextVal !== 'completed' && !confirm('Pesanan {{ $order->orderCode() }} sudah berstatus Selesai. Yakin ubah statusnya?')) {
                                                             $event.target.value = prevVal;
                                                             return;
                                                         }

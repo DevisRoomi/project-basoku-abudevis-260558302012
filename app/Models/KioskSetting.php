@@ -29,6 +29,12 @@ class KioskSetting extends Model
         'value',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => self::clearCache());
+        static::deleted(fn () => self::clearCache());
+    }
+
     /**
      * Ambil seluruh nilai aktif pengaturan kios (override DB dipadukan dengan fallback config/env).
      *

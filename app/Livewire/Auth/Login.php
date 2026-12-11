@@ -29,11 +29,12 @@ class Login extends Component
 
         $this->validate([
             'email' => ['required', 'email', 'max:150'],
-            'password' => ['required', 'string', 'max:128'],
+            'password' => ['required', 'string', 'max:72'],
         ], [
             'email.required' => 'Alamat email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
             'password.required' => 'Kata sandi wajib diisi.',
+            'password.max' => 'Kata sandi maksimal 72 karakter.',
         ]);
 
         $throttleKey = Str::transliterate($this->email.'|'.request()->ip());

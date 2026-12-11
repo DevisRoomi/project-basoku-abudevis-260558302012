@@ -83,7 +83,7 @@ class ManageAccount extends Component
         ];
 
         if ($emailChanged) {
-            $rules['profile_current_password'] = ['required', 'string', 'current_password'];
+            $rules['profile_current_password'] = ['required', 'string', 'max:72', 'current_password'];
         }
 
         $this->validate($rules, [
@@ -140,7 +140,7 @@ class ManageAccount extends Component
         RateLimiter::hit($throttleKey, 300);
 
         $this->validate([
-            'current_password' => ['required', 'string', 'current_password'],
+            'current_password' => ['required', 'string', 'max:72', 'current_password'],
             'password' => ['required', 'string', 'min:8', 'max:72', 'confirmed', 'different:current_password'],
         ], [
             'current_password.required' => 'Kata sandi saat ini wajib diisi.',

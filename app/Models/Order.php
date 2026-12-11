@@ -108,7 +108,7 @@ class Order extends Model
             }
 
             $candidate = 'BSK-'.$suffix;
-            if (! self::query()->where('tracking_code', $candidate)->exists()) {
+            if (! self::withTrashed()->where('tracking_code', $candidate)->exists()) {
                 return $candidate;
             }
         }

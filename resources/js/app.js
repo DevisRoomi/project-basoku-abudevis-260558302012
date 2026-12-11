@@ -85,40 +85,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         const heroSection = document.getElementById('hero');
         const heroCluster = document.getElementById('hero-content-cluster');
-        const kicker = document.getElementById('hero-kicker');
-        const headlineLines = document.querySelectorAll('.hero-masked-line');
-        const desc = document.getElementById('hero-desc');
-        const ctaGroup = document.getElementById('hero-cta-group');
         const ctaBtn = document.getElementById('hero-cta-btn');
 
-        // 1. Masked Headline Reveal (Restrained translation & opacity)
-        if (prefersReducedMotion) {
-            if (kicker) kicker.classList.add('is-revealed');
-            headlineLines.forEach((line) => line.classList.add('is-revealed'));
-            if (desc) desc.classList.add('is-revealed');
-            if (ctaGroup) ctaGroup.classList.add('is-revealed');
-        } else {
-            setTimeout(() => { if (kicker) kicker.classList.add('is-revealed'); }, 90);
-
-            headlineLines.forEach((line, index) => {
-                setTimeout(() => {
-                    line.classList.add('is-revealed');
-                }, 220 + (index * 140));
-            });
-
-            setTimeout(() => { if (desc) desc.classList.add('is-revealed'); }, 540);
-            setTimeout(() => { if (ctaGroup) ctaGroup.classList.add('is-revealed'); }, 700);
-
-            // Safety fallback: ensure complete visibility even if delayed
-            setTimeout(() => {
-                if (kicker) kicker.classList.add('is-revealed');
-                headlineLines.forEach((line) => line.classList.add('is-revealed'));
-                if (desc) desc.classList.add('is-revealed');
-                if (ctaGroup) ctaGroup.classList.add('is-revealed');
-            }, 1200);
-        }
-
-        // 2. Scroll-Linked Typography (scale 1 -> 0.94, translateY 0 -> 55px, opacity 1 -> 0.35)
+        // 1. Scroll-Linked Typography (scale 1 -> 0.94, translateY 0 -> 55px, opacity 1 -> 0.35)
         if (heroSection && heroCluster && !prefersReducedMotion) {
             let ticking = false;
 

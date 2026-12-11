@@ -847,33 +847,40 @@ class RecipeCalculator extends Component
         }
 
         $idempotencyKey = is_string($this->checkoutIdempotencyKey) ? trim($this->checkoutIdempotencyKey) : '';
+        if (! $this->showCheckoutModal || $idempotencyKey === '') {
+            $this->addError('calculation', 'Sesi konfirmasi pesanan belum siap. Silakan buka kembali ringkasan pesanan.');
+
+            return;
+        }
+
         $lock = null;
 
-        if ($idempotencyKey !== '') {
-            try {
-                $lock = Cache::lock("basoku.checkout.lock.{$idempotencyKey}", 15);
-                if (! $lock->get()) {
-                    $this->addError('calculation', 'Pesanan Anda sedang diproses. Mohon tunggu sebentar tanpa menekan tombol ulang.');
+        try {
+            $lock = Cache::lock("basoku.checkout.lock.{$idempotencyKey}", 15);
+            if (! $lock->get()) {
+                $this->addError('calculation', 'Pesanan Anda sedang diproses. Mohon tunggu sebentar tanpa menekan tombol ulang.');
 
-                    return;
-                }
-
-                $doneCacheKey = "basoku.checkout.done.{$idempotencyKey}";
-                $existingConfirmation = Cache::get($doneCacheKey);
-                if (is_array($existingConfirmation) && ! empty($existingConfirmation['code'])) {
-                    $this->confirmedOrderCode = (string) $existingConfirmation['code'];
-                    $this->confirmedOrderTotal = (float) ($existingConfirmation['total'] ?? 0.0);
-                    $this->confirmedPickupLabel = isset($existingConfirmation['pickup_label']) ? (string) $existingConfirmation['pickup_label'] : null;
-                    $this->confirmedWaUrl = isset($existingConfirmation['wa_url']) ? (string) $existingConfirmation['wa_url'] : null;
-                    $this->confirmedTrackUrl = isset($existingConfirmation['track_url']) ? (string) $existingConfirmation['track_url'] : null;
-                    $this->showCheckoutModal = true;
-                    $lock->release();
-
-                    return;
-                }
-            } catch (\Throwable) {
-                $lock = null;
+                return;
             }
+
+            $doneCacheKey = "basoku.checkout.done.{$idempotencyKey}";
+            $existingConfirmation = Cache::get($doneCacheKey);
+            if (is_array($existingConfirmation) && ! empty($existingConfirmation['code'])) {
+                $this->confirmedOrderCode = (string) $existingConfirmation['code'];
+                $this->confirmedOrderTotal = (float) ($existingConfirmation['total'] ?? 0.0);
+                $this->confirmedPickupLabel = isset($existingConfirmation['pickup_label']) ? (string) $existingConfirmation['pickup_label'] : null;
+                $this->confirmedWaUrl = isset($existingConfirmation['wa_url']) ? (string) $existingConfirmation['wa_url'] : null;
+                $this->confirmedTrackUrl = isset($existingConfirmation['track_url']) ? (string) $existingConfirmation['track_url'] : null;
+                $this->showCheckoutModal = true;
+                $lock->release();
+
+                return;
+            }
+        } catch (\Throwable $e) {
+            Log::warning('BASOKU checkout idempotency lock unavailable', [
+                'message' => $e->getMessage(),
+            ]);
+            $lock = null;
         }
 
         try {
@@ -1090,8 +1097,10 @@ class RecipeCalculator extends Component
                     'wa_url' => $this->confirmedWaUrl,
                     'track_url' => $this->confirmedTrackUrl,
                 ], now()->addMinutes(10));
-            } catch (\Throwable) {
-                // Abaikan error cache penanda selesai
+            } catch (\Throwable $e) {
+                Log::warning('BASOKU checkout confirmation cache write failed', [
+                    'message' => $e->getMessage(),
+                ]);
             }
         }
     }

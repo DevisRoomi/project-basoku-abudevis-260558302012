@@ -521,78 +521,89 @@ class ManageOrders extends Component
     {
         [$query, $label] = $this->buildDailyRecapScope();
 
-        $orders = $query->with('orderItems')->get();
         $materialsById = Material::withTrashed()->get()->keyBy('id');
 
+        $ordersCount = 0;
         $grindingOrdersCount = 0;
         $kioskMeatGrams = 0.0;
         $ownMeatGrams = 0.0;
         $aggregated = [];
 
-        foreach ($orders as $order) {
-            if ((float) $order->grinding_fee > 0) {
-                $grindingOrdersCount++;
+        $query->with('orderItems')->chunkById(200, function ($orders) use (
+            $materialsById,
+            &$ordersCount,
+            &$grindingOrdersCount,
+            &$kioskMeatGrams,
+            &$ownMeatGrams,
+            &$aggregated
+        ): void {
+            $ordersCount += $orders->count();
+
+            foreach ($orders as $order) {
+                if ((float) $order->grinding_fee > 0) {
+                    $grindingOrdersCount++;
+                }
+
+                foreach ($order->orderItems as $item) {
+                    $rawName = trim((string) $item->material_name);
+                    $rawUnit = trim((string) $item->unit);
+                    $lowerName = mb_strtolower($rawName);
+                    $lowerUnit = mb_strtolower($rawUnit);
+
+                    if (str_contains($lowerName, 'selepan') || $lowerUnit === 'jasa') {
+                        continue;
+                    }
+
+                    $material = $item->material_id ? $materialsById->get($item->material_id) : null;
+                    $category = strtolower((string) ($material?->category ?? ''));
+                    if ($category === '') {
+                        $category = match (true) {
+                            str_contains($lowerName, 'daging') => 'daging',
+                            str_contains($lowerName, 'tepung') => 'tepung',
+                            str_contains($lowerName, 'bawang') || str_contains($lowerName, 'garam') || str_contains($lowerName, 'merica') => 'bumbu',
+                            str_contains($lowerName, 'telur') => 'pengikat',
+                            str_contains($lowerName, 'micin') || str_contains($lowerName, 'masako') => 'penyedap',
+                            default => 'tambahan',
+                        };
+                    }
+
+                    $qty = (float) $item->quantity;
+                    $subtotal = (float) $item->subtotal;
+
+                    // Daging bawaan sendiri (Rp 0) dicatat terpisah agar kios tidak keliru menyiapkan stok daging
+                    if ($category === 'daging' && $order->isOwnMeat() && $subtotal <= 0.0) {
+                        $ownMeatGrams += ($lowerUnit === 'gram' || $lowerUnit === 'g')
+                            ? $qty
+                            : ($qty * ($material ? $material->effectivePackageWeight(1000.0) : 1000.0));
+
+                        continue;
+                    }
+
+                    if ($category === 'daging') {
+                        $kioskMeatGrams += ($lowerUnit === 'gram' || $lowerUnit === 'g')
+                            ? $qty
+                            : ($qty * ($material ? $material->effectivePackageWeight(1000.0) : 1000.0));
+                    }
+
+                    $displayName = $material?->name ?? (preg_replace('/\s*\(pakai\s+[^)]+\)$/i', '', $rawName) ?: $rawName);
+                    $displayUnit = $rawUnit !== '' ? $rawUnit : 'unit';
+                    $groupKey = mb_strtolower($displayName).'|'.mb_strtolower($displayUnit);
+
+                    if (! isset($aggregated[$groupKey])) {
+                        $aggregated[$groupKey] = [
+                            'name' => $displayName,
+                            'category' => $category,
+                            'unit' => $displayUnit,
+                            'total_quantity' => 0.0,
+                            'total_subtotal' => 0.0,
+                        ];
+                    }
+
+                    $aggregated[$groupKey]['total_quantity'] = round($aggregated[$groupKey]['total_quantity'] + $qty, 2);
+                    $aggregated[$groupKey]['total_subtotal'] = round($aggregated[$groupKey]['total_subtotal'] + $subtotal, 2);
+                }
             }
-
-            foreach ($order->orderItems as $item) {
-                $rawName = trim((string) $item->material_name);
-                $rawUnit = trim((string) $item->unit);
-                $lowerName = mb_strtolower($rawName);
-                $lowerUnit = mb_strtolower($rawUnit);
-
-                if (str_contains($lowerName, 'selepan') || $lowerUnit === 'jasa') {
-                    continue;
-                }
-
-                $material = $item->material_id ? $materialsById->get($item->material_id) : null;
-                $category = strtolower((string) ($material?->category ?? ''));
-                if ($category === '') {
-                    $category = match (true) {
-                        str_contains($lowerName, 'daging') => 'daging',
-                        str_contains($lowerName, 'tepung') => 'tepung',
-                        str_contains($lowerName, 'bawang') || str_contains($lowerName, 'garam') || str_contains($lowerName, 'merica') => 'bumbu',
-                        str_contains($lowerName, 'telur') => 'pengikat',
-                        str_contains($lowerName, 'micin') || str_contains($lowerName, 'masako') => 'penyedap',
-                        default => 'tambahan',
-                    };
-                }
-
-                $qty = (float) $item->quantity;
-                $subtotal = (float) $item->subtotal;
-
-                // Daging bawaan sendiri (Rp 0) dicatat terpisah agar kios tidak keliru menyiapkan stok daging
-                if ($category === 'daging' && $order->start_type === 'own_meat' && $subtotal <= 0.0) {
-                    $ownMeatGrams += ($lowerUnit === 'gram' || $lowerUnit === 'g')
-                        ? $qty
-                        : ($qty * ($material ? $material->effectivePackageWeight(1000.0) : 1000.0));
-
-                    continue;
-                }
-
-                if ($category === 'daging') {
-                    $kioskMeatGrams += ($lowerUnit === 'gram' || $lowerUnit === 'g')
-                        ? $qty
-                        : ($qty * ($material ? $material->effectivePackageWeight(1000.0) : 1000.0));
-                }
-
-                $displayName = $material?->name ?? (preg_replace('/\s*\(pakai\s+[^)]+\)$/i', '', $rawName) ?: $rawName);
-                $displayUnit = $rawUnit !== '' ? $rawUnit : 'unit';
-                $groupKey = mb_strtolower($displayName).'|'.mb_strtolower($displayUnit);
-
-                if (! isset($aggregated[$groupKey])) {
-                    $aggregated[$groupKey] = [
-                        'name' => $displayName,
-                        'category' => $category,
-                        'unit' => $displayUnit,
-                        'total_quantity' => 0.0,
-                        'total_subtotal' => 0.0,
-                    ];
-                }
-
-                $aggregated[$groupKey]['total_quantity'] = round($aggregated[$groupKey]['total_quantity'] + $qty, 2);
-                $aggregated[$groupKey]['total_subtotal'] = round($aggregated[$groupKey]['total_subtotal'] + $subtotal, 2);
-            }
-        }
+        });
 
         $categoryRank = [
             'daging' => 1,
@@ -615,7 +626,7 @@ class ManageOrders extends Component
 
         return [
             'label' => $label,
-            'orders_count' => $orders->count(),
+            'orders_count' => $ordersCount,
             'grinding_orders_count' => $grindingOrdersCount,
             'kiosk_meat_grams' => round($kioskMeatGrams, 2),
             'own_meat_grams' => round($ownMeatGrams, 2),

@@ -33,6 +33,9 @@
         <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/icon-192.png') }}">
         <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/apple-touch-icon.png') }}">
         <link rel="manifest" href="{{ asset('manifest.json') }}">
+        @if (!empty($preloadHeroPoster))
+            <link rel="preload" as="image" href="{{ asset('videos/basoku-hero-poster.webp') }}" fetchpriority="high">
+        @endif
 
         <!-- Fonts (100% Self-Hosted via Vite @fonts: Instrument Sans + Playfair Display) -->
         @fonts
@@ -42,6 +45,18 @@
         @livewireStyles
     </head>
     <body class="min-h-screen bg-motif-kawung text-[#26221E] font-sans antialiased selection:bg-[#D96B43] selection:text-white overflow-x-clip">
+        <div
+            x-data="{ offline: typeof navigator !== 'undefined' && !navigator.onLine }"
+            x-on:offline.window="offline = true"
+            x-on:online.window="offline = false"
+            x-show="offline"
+            x-cloak
+            role="status"
+            aria-live="polite"
+            class="fixed top-0 inset-x-0 z-50 bg-[#8B231A] text-white text-center text-xs font-semibold py-2 px-4 shadow-md"
+        >
+            Koneksi internet terputus. Periksa sinyal HP Anda sebelum menyimpan atau mengirim pesanan.
+        </div>
         
         {{ $slot }}
 
